@@ -1,4 +1,4 @@
-import api from "../../../apiClient/apiClient";
+import api from "../../../api/client";
 
 const getBaseUrl = (organizationId) =>
   `/organizations/${organizationId}/members`;

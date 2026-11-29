@@ -1,4 +1,4 @@
-import apiClient from "../../../apiClient/apiClient";
+import apiClient from "../../../api/client";
 
 const BASE_URL = "/users";
 

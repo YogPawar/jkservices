@@ -12,6 +12,8 @@ import {
 } from "@mui/material";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
+
 import PageContainer from "../../../components/common/PageContainer";
 import PageHeader from "../../../components/common/PageHeader";
 import BusinessStatusChip from "../components/BusinessStatusChip";
@@ -41,6 +43,7 @@ const BusinessDetailsPage = () => {
     return (
       <PageContainer>
         <Alert severity="error">{error || "Business not found."}</Alert>
+
         <Button
           sx={{ mt: 2 }}
           startIcon={<ArrowBackIcon />}
@@ -76,7 +79,7 @@ const BusinessDetailsPage = () => {
       <PageHeader title={business.businessName} subtitle="Business details" />
 
       <Stack
-        direction="row"
+        direction={{ xs: "column", sm: "row" }}
         spacing={2}
         sx={{ mb: 3 }}
         justifyContent="space-between"
@@ -90,19 +93,33 @@ const BusinessDetailsPage = () => {
           Back to Businesses
         </Button>
 
-        {business.active && (
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <Button
-            variant="contained"
-            startIcon={<EditOutlinedIcon />}
+            variant="outlined"
+            startIcon={<PeopleAltOutlinedIcon />}
             onClick={() =>
               navigate(
-                `/organizations/${organizationId}/businesses/${businessId}/edit`,
+                `/organizations/${organizationId}/businesses/${businessId}/members`,
               )
             }
           >
-            Edit Business
+            Manage Members
           </Button>
-        )}
+
+          {business.active && (
+            <Button
+              variant="contained"
+              startIcon={<EditOutlinedIcon />}
+              onClick={() =>
+                navigate(
+                  `/organizations/${organizationId}/businesses/${businessId}/edit`,
+                )
+              }
+            >
+              Edit Business
+            </Button>
+          )}
+        </Stack>
       </Stack>
 
       <Paper variant="outlined" sx={{ p: 3 }}>

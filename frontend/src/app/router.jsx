@@ -16,6 +16,7 @@ import BusinessesPage from "../features/businesses/pages/BusinessesPage.jsx";
 import AddBusinessPage from "../features/businesses/pages/AddBusinessPage.jsx";
 import EditBusinessPage from "../features/businesses/pages/EditBusinessPage.jsx";
 import BusinessDetailsPage from "../features/businesses/pages/BusinessDetailsPage.jsx";
+import BusinessMembersPage from "../features/businesses/pages/BusinessMembersPage.jsx";
 
 // Farmer module
 import FarmersPage from "../features/farmers/pages/FarmersPage.jsx";
@@ -86,6 +87,10 @@ const router = createBrowserRouter([
         element: <EditBusinessPage />,
       },
 
+      {
+        path: "organizations/:organizationId/businesses/:businessId/members",
+        element: <BusinessMembersPage />,
+      },
       // Farmer module
       {
         path: "farmers",
