@@ -1,6 +1,5 @@
 import {
   Box,
-  Button,
   CircularProgress,
   IconButton,
   Paper,
@@ -42,7 +41,7 @@ const OrganizationMemberTable = ({ members, loading, onEdit, onRemove }) => {
         <TableHead>
           <TableRow>
             <TableCell>Member ID</TableCell>
-            <TableCell>User ID</TableCell>
+            <TableCell>Member</TableCell>
             <TableCell>Role</TableCell>
             <TableCell>Status</TableCell>
             <TableCell>Joined At</TableCell>
@@ -54,24 +53,36 @@ const OrganizationMemberTable = ({ members, loading, onEdit, onRemove }) => {
           {members.map((member) => (
             <TableRow key={member.id} hover>
               <TableCell>{member.id}</TableCell>
-              <TableCell>{member.userId}</TableCell>
+
+              <TableCell>
+                <Typography variant="body2" fontWeight={600}>
+                  {member.fullName || "Unknown user"}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {member.email || "Email unavailable"}
+                </Typography>
+              </TableCell>
+
               <TableCell>{member.role}</TableCell>
+
               <TableCell>
                 <OrganizationMemberStatusChip
                   status={member.membershipStatus}
                 />
               </TableCell>
+
               <TableCell>
                 {member.joinedAt
                   ? new Date(member.joinedAt).toLocaleDateString()
                   : "—"}
               </TableCell>
+
               <TableCell align="right">
                 <Tooltip title="Edit membership">
                   <IconButton
                     color="primary"
                     onClick={() => onEdit(member)}
-                    aria-label={`Edit member ${member.id}`}
+                    aria-label={`Edit member ${member.fullName || member.id}`}
                   >
                     <EditOutlinedIcon />
                   </IconButton>
@@ -81,7 +92,7 @@ const OrganizationMemberTable = ({ members, loading, onEdit, onRemove }) => {
                   <IconButton
                     color="error"
                     onClick={() => onRemove(member)}
-                    aria-label={`Remove member ${member.id}`}
+                    aria-label={`Remove member ${member.fullName || member.id}`}
                   >
                     <DeleteOutlineIcon />
                   </IconButton>

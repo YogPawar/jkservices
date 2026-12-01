@@ -13,11 +13,14 @@ import com.jkservice.organization.mapper.OrganizationMemberMapper;
 import com.jkservice.organization.repository.OrganizationMemberRepository;
 import com.jkservice.organization.repository.OrganizationRepository;
 import com.jkservice.organization.service.OrganizationMemberService;
+import com.jkservice.user.entity.UserEntity;
 import com.jkservice.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -82,7 +85,7 @@ public class OrganizationMemberServiceImpl implements OrganizationMemberService 
         saved.getId(),
         saved.getUserId());
 
-    return memberMapper.toResponse(saved);
+    return memberMapper.toResponse(saved, user);
   }
 
   @Override
@@ -91,8 +94,30 @@ public class OrganizationMemberServiceImpl implements OrganizationMemberService 
 
     validateOrganizationExists(organizationId);
 
-    return memberRepository.findAllByOrganizationIdOrderByIdAsc(organizationId).stream()
-        .map(memberMapper::toResponse)
+    List<OrganizationMemberEntity> members =
+        memberRepository.findAllByOrganizationIdOrderByIdAsc(organizationId);
+
+    if (members.isEmpty()) {
+      return List.of();
+    }
+
+    List<Long> userIds =
+        members.stream().map(OrganizationMemberEntity::getUserId).distinct().toList();
+
+    Map<Long, UserEntity> usersById =
+        userRepository.findAllById(userIds).stream()
+            .collect(Collectors.toMap(UserEntity::getId, Function.identity()));
+
+    return members.stream()
+        .map(member -> {
+          UserEntity user = usersById.get(member.getUserId());
+
+          if (user == null) {
+            throw new ResourceNotFoundException("User not found with ID: " + member.getUserId());
+          }
+
+          return memberMapper.toResponse(member, user);
+        })
         .toList();
   }
 
@@ -100,7 +125,18 @@ public class OrganizationMemberServiceImpl implements OrganizationMemberService 
   @Transactional(readOnly = true)
   public OrganizationMemberResponse getMember(Long organizationId, Long memberId) {
 
-    return memberMapper.toResponse(findMember(organizationId, memberId));
+    return toResponse(findMember(organizationId, memberId));
+  }
+
+  private OrganizationMemberResponse toResponse(OrganizationMemberEntity member) {
+
+    UserEntity user =
+        userRepository
+            .findById(member.getUserId())
+            .orElseThrow(() ->
+                new ResourceNotFoundException("User not found with ID: " + member.getUserId()));
+
+    return memberMapper.toResponse(member, user);
   }
 
   @Override
@@ -143,7 +179,7 @@ public class OrganizationMemberServiceImpl implements OrganizationMemberService 
     log.info(
         "Organization member updated: organizationId={}, memberId={}", organizationId, memberId);
 
-    return memberMapper.toResponse(updated);
+    return toResponse(updated);
   }
 
   @Override

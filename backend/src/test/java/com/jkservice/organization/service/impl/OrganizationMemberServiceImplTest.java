@@ -44,29 +44,21 @@ class OrganizationMemberServiceImplTest {
   private static final Long MEMBER_ID = 101L;
   private static final Long USER_ID = 12L;
 
-  @Mock
-  private OrganizationMemberRepository organizationMemberRepository;
+  @Mock private OrganizationMemberRepository organizationMemberRepository;
 
-  @Mock
-  private OrganizationRepository organizationRepository;
+  @Mock private OrganizationRepository organizationRepository;
 
-  @Mock
-  private UserRepository userRepository;
+  @Mock private UserRepository userRepository;
 
-  @Mock
-  private OrganizationMemberMapper organizationMemberMapper;
+  @Mock private OrganizationMemberMapper organizationMemberMapper;
 
-  @Mock
-  private AuditLogService auditLogService;
+  @Mock private AuditLogService auditLogService;
 
-  @Mock
-  private EntityManager entityManager;
+  @Mock private EntityManager entityManager;
 
-  @Mock
-  private Query query;
+  @Mock private Query query;
 
-  @InjectMocks
-  private OrganizationMemberServiceImpl organizationMemberService;
+  @InjectMocks private OrganizationMemberServiceImpl organizationMemberService;
 
   private OrganizationMemberEntity member;
   private OrganizationMemberResponse response;
@@ -80,21 +72,24 @@ class OrganizationMemberServiceImplTest {
     member.setRole(OrganizationRole.MEMBER);
     member.setMembershipStatus(OrganizationMembershipStatus.ACTIVE);
 
-    response = new OrganizationMemberResponse(
-            MEMBER_ID,
-            ORGANIZATION_ID,
-            USER_ID,
-            OrganizationRole.MEMBER,
-            OrganizationMembershipStatus.ACTIVE,
-            null,
-            null,
-            null
-    );
+    response =
+            new OrganizationMemberResponse(
+                    MEMBER_ID,
+                    ORGANIZATION_ID,
+                    USER_ID,
+                    "Test User",
+                    "test@example.com",
+                    OrganizationRole.MEMBER,
+                    OrganizationMembershipStatus.ACTIVE,
+                    null,
+                    null,
+                    null);
   }
 
   private UserEntity activeUser() {
-    UserEntity user = mock(UserEntity.class);
-    when(user.isActive()).thenReturn(true);
+    UserEntity user =
+            new UserEntity("Test User", "test@example.com", "password-hash");
+    user.setId(USER_ID);
     return user;
   }
 
@@ -108,22 +103,27 @@ class OrganizationMemberServiceImplTest {
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
     when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
     when(organizationMemberRepository.existsByOrganizationIdAndUserId(
-            ORGANIZATION_ID, USER_ID)).thenReturn(false);
+            ORGANIZATION_ID, USER_ID))
+            .thenReturn(false);
 
     when(organizationMemberRepository.save(any(OrganizationMemberEntity.class)))
-            .thenAnswer(invocation -> {
-              OrganizationMemberEntity saved = invocation.getArgument(0);
-              saved.setId(MEMBER_ID);
-              return saved;
-            });
+            .thenAnswer(
+                    invocation -> {
+                      OrganizationMemberEntity saved = invocation.getArgument(0);
+                      saved.setId(MEMBER_ID);
+                      return saved;
+                    });
 
-    when(organizationMemberMapper.toResponse(any(OrganizationMemberEntity.class)))
+    when(organizationMemberMapper.toResponse(
+            any(OrganizationMemberEntity.class), eq(user)))
             .thenReturn(response);
 
     OrganizationMemberResponse result =
             organizationMemberService.addMember(ORGANIZATION_ID, request);
 
     assertThat(result).isEqualTo(response);
+    assertThat(result.fullName()).isEqualTo("Test User");
+    assertThat(result.email()).isEqualTo("test@example.com");
 
     ArgumentCaptor<OrganizationMemberEntity> captor =
             ArgumentCaptor.forClass(OrganizationMemberEntity.class);
@@ -137,15 +137,15 @@ class OrganizationMemberServiceImplTest {
             .isEqualTo(OrganizationMembershipStatus.ACTIVE);
     assertThat(captor.getValue().getJoinedAt()).isNotNull();
 
-    verify(auditLogService).record(
-            eq(ORGANIZATION_ID),
-            isNull(),
-            isNull(),
-            eq("ORGANIZATION_MEMBER_ADDED"),
-            eq("ORGANIZATION_MEMBER"),
-            anyString(),
-            anyMap()
-    );
+    verify(auditLogService)
+            .record(
+                    eq(ORGANIZATION_ID),
+                    isNull(),
+                    isNull(),
+                    eq("ORGANIZATION_MEMBER_ADDED"),
+                    eq("ORGANIZATION_MEMBER"),
+                    anyString(),
+                    anyMap());
   }
 
   @Test
@@ -158,17 +158,17 @@ class OrganizationMemberServiceImplTest {
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
     when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
     when(organizationMemberRepository.existsByOrganizationIdAndUserId(
-            ORGANIZATION_ID, USER_ID)).thenReturn(true);
+            ORGANIZATION_ID, USER_ID))
+            .thenReturn(true);
 
-    assertThatThrownBy(() ->
-            organizationMemberService.addMember(ORGANIZATION_ID, request))
+    assertThatThrownBy(
+            () -> organizationMemberService.addMember(ORGANIZATION_ID, request))
             .isInstanceOf(DuplicateResourceException.class);
 
     verify(organizationMemberRepository, never()).save(any());
 
-    verify(auditLogService, never()).record(
-            any(), any(), any(), any(), any(), any(), any()
-    );
+    verify(auditLogService, never())
+            .record(any(), any(), any(), any(), any(), any(), any());
   }
 
   @Test
@@ -182,8 +182,8 @@ class OrganizationMemberServiceImplTest {
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
     when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
 
-    assertThatThrownBy(() ->
-            organizationMemberService.addMember(ORGANIZATION_ID, request))
+    assertThatThrownBy(
+            () -> organizationMemberService.addMember(ORGANIZATION_ID, request))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("inactive user");
 
@@ -192,33 +192,50 @@ class OrganizationMemberServiceImplTest {
 
   @Test
   void getMembers_shouldReturnOrganizationMembers() {
+    UserEntity user = activeUser();
+
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
 
     when(organizationMemberRepository.findAllByOrganizationIdOrderByIdAsc(
-            ORGANIZATION_ID)).thenReturn(List.of(member));
+            ORGANIZATION_ID))
+            .thenReturn(List.of(member));
 
-    when(organizationMemberMapper.toResponse(member)).thenReturn(response);
+    when(userRepository.findAllById(List.of(USER_ID))).thenReturn(List.of(user));
+
+    when(organizationMemberMapper.toResponse(member, user)).thenReturn(response);
 
     List<OrganizationMemberResponse> result =
             organizationMemberService.getMembers(ORGANIZATION_ID);
 
     assertThat(result).hasSize(1);
     assertThat(result.get(0)).isEqualTo(response);
+    assertThat(result.get(0).fullName()).isEqualTo("Test User");
+    assertThat(result.get(0).email()).isEqualTo("test@example.com");
+
+    verify(userRepository).findAllById(List.of(USER_ID));
+    verify(organizationMemberMapper).toResponse(member, user);
   }
 
   @Test
   void getMember_shouldReturnMember() {
+    UserEntity user = activeUser();
+
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
 
     when(organizationMemberRepository.findByIdAndOrganizationId(
-            MEMBER_ID, ORGANIZATION_ID)).thenReturn(Optional.of(member));
+            MEMBER_ID, ORGANIZATION_ID))
+            .thenReturn(Optional.of(member));
 
-    when(organizationMemberMapper.toResponse(member)).thenReturn(response);
+    when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+
+    when(organizationMemberMapper.toResponse(member, user)).thenReturn(response);
 
     OrganizationMemberResponse result =
             organizationMemberService.getMember(ORGANIZATION_ID, MEMBER_ID);
 
     assertThat(result).isEqualTo(response);
+    assertThat(result.fullName()).isEqualTo("Test User");
+    assertThat(result.email()).isEqualTo("test@example.com");
   }
 
   @Test
@@ -226,32 +243,38 @@ class OrganizationMemberServiceImplTest {
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
 
     when(organizationMemberRepository.findByIdAndOrganizationId(
-            MEMBER_ID, ORGANIZATION_ID)).thenReturn(Optional.empty());
+            MEMBER_ID, ORGANIZATION_ID))
+            .thenReturn(Optional.empty());
 
-    assertThatThrownBy(() ->
-            organizationMemberService.getMember(ORGANIZATION_ID, MEMBER_ID))
+    assertThatThrownBy(
+            () -> organizationMemberService.getMember(ORGANIZATION_ID, MEMBER_ID))
             .isInstanceOf(ResourceNotFoundException.class);
+
+    verify(userRepository, never()).findById(any());
   }
 
   @Test
   void updateMember_shouldUpdateRoleAndStatus() {
     UpdateOrganizationMemberRequest request =
             new UpdateOrganizationMemberRequest(
-                    OrganizationRole.ADMIN,
-                    OrganizationMembershipStatus.ACTIVE
-            );
+                    OrganizationRole.ADMIN, OrganizationMembershipStatus.ACTIVE);
+
+    UserEntity user = activeUser();
 
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
 
     when(organizationMemberRepository.findByIdAndOrganizationId(
-            MEMBER_ID, ORGANIZATION_ID)).thenReturn(Optional.of(member));
+            MEMBER_ID, ORGANIZATION_ID))
+            .thenReturn(Optional.of(member));
 
     when(organizationMemberRepository.save(member)).thenReturn(member);
-    when(organizationMemberMapper.toResponse(member)).thenReturn(response);
+
+    when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+
+    when(organizationMemberMapper.toResponse(member, user)).thenReturn(response);
 
     OrganizationMemberResponse result =
-            organizationMemberService.updateMember(
-                    ORGANIZATION_ID, MEMBER_ID, request);
+            organizationMemberService.updateMember(ORGANIZATION_ID, MEMBER_ID, request);
 
     assertThat(result).isEqualTo(response);
     assertThat(member.getRole()).isEqualTo(OrganizationRole.ADMIN);
@@ -260,15 +283,15 @@ class OrganizationMemberServiceImplTest {
 
     verify(organizationMemberRepository).save(member);
 
-    verify(auditLogService).record(
-            eq(ORGANIZATION_ID),
-            isNull(),
-            isNull(),
-            anyString(),
-            eq("ORGANIZATION_MEMBER"),
-            eq(String.valueOf(MEMBER_ID)),
-            anyMap()
-    );
+    verify(auditLogService)
+            .record(
+                    eq(ORGANIZATION_ID),
+                    isNull(),
+                    isNull(),
+                    anyString(),
+                    eq("ORGANIZATION_MEMBER"),
+                    eq(String.valueOf(MEMBER_ID)),
+                    anyMap());
   }
 
   @Test
@@ -278,23 +301,24 @@ class OrganizationMemberServiceImplTest {
 
     UpdateOrganizationMemberRequest request =
             new UpdateOrganizationMemberRequest(
-                    OrganizationRole.MEMBER,
-                    OrganizationMembershipStatus.ACTIVE
-            );
+                    OrganizationRole.MEMBER, OrganizationMembershipStatus.ACTIVE);
 
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
 
     when(organizationMemberRepository.findByIdAndOrganizationId(
-            MEMBER_ID, ORGANIZATION_ID)).thenReturn(Optional.of(member));
+            MEMBER_ID, ORGANIZATION_ID))
+            .thenReturn(Optional.of(member));
 
     when(organizationMemberRepository.countByOrganizationIdAndRoleAndMembershipStatus(
             ORGANIZATION_ID,
             OrganizationRole.OWNER,
-            OrganizationMembershipStatus.ACTIVE)).thenReturn(1L);
+            OrganizationMembershipStatus.ACTIVE))
+            .thenReturn(1L);
 
-    assertThatThrownBy(() ->
-            organizationMemberService.updateMember(
-                    ORGANIZATION_ID, MEMBER_ID, request))
+    assertThatThrownBy(
+            () ->
+                    organizationMemberService.updateMember(
+                            ORGANIZATION_ID, MEMBER_ID, request))
             .isInstanceOf(IllegalArgumentException.class);
 
     verify(organizationMemberRepository, never()).save(any());
@@ -305,7 +329,8 @@ class OrganizationMemberServiceImplTest {
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
 
     when(organizationMemberRepository.findByIdAndOrganizationId(
-            MEMBER_ID, ORGANIZATION_ID)).thenReturn(Optional.of(member));
+            MEMBER_ID, ORGANIZATION_ID))
+            .thenReturn(Optional.of(member));
 
     when(entityManager.createNativeQuery(anyString())).thenReturn(query);
 
@@ -322,15 +347,15 @@ class OrganizationMemberServiceImplTest {
     verify(query).executeUpdate();
     verify(organizationMemberRepository).delete(member);
 
-    verify(auditLogService).record(
-            eq(ORGANIZATION_ID),
-            isNull(),
-            isNull(),
-            anyString(),
-            eq("ORGANIZATION_MEMBER"),
-            eq(String.valueOf(MEMBER_ID)),
-            anyMap()
-    );
+    verify(auditLogService)
+            .record(
+                    eq(ORGANIZATION_ID),
+                    isNull(),
+                    isNull(),
+                    anyString(),
+                    eq("ORGANIZATION_MEMBER"),
+                    eq(String.valueOf(MEMBER_ID)),
+                    anyMap());
   }
 
   @Test
@@ -341,15 +366,17 @@ class OrganizationMemberServiceImplTest {
     when(organizationRepository.existsById(ORGANIZATION_ID)).thenReturn(true);
 
     when(organizationMemberRepository.findByIdAndOrganizationId(
-            MEMBER_ID, ORGANIZATION_ID)).thenReturn(Optional.of(member));
+            MEMBER_ID, ORGANIZATION_ID))
+            .thenReturn(Optional.of(member));
 
     when(organizationMemberRepository.countByOrganizationIdAndRoleAndMembershipStatus(
             ORGANIZATION_ID,
             OrganizationRole.OWNER,
-            OrganizationMembershipStatus.ACTIVE)).thenReturn(1L);
+            OrganizationMembershipStatus.ACTIVE))
+            .thenReturn(1L);
 
-    assertThatThrownBy(() ->
-            organizationMemberService.removeMember(ORGANIZATION_ID, MEMBER_ID))
+    assertThatThrownBy(
+            () -> organizationMemberService.removeMember(ORGANIZATION_ID, MEMBER_ID))
             .isInstanceOf(IllegalArgumentException.class);
 
     verify(organizationMemberRepository, never()).delete(any());

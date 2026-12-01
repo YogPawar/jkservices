@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,6 +33,7 @@ class OrganizationMemberControllerTest {
 
   private static final Long ORGANIZATION_ID = 1L;
   private static final Long MEMBER_ID = 101L;
+  private static final Long USER_ID = 12L;
 
   @Autowired private MockMvc mockMvc;
 
@@ -45,7 +47,9 @@ class OrganizationMemberControllerTest {
     return new OrganizationMemberResponse(
         MEMBER_ID,
         ORGANIZATION_ID,
-        12L,
+        USER_ID,
+        "Test User",
+        "test@example.com",
         OrganizationRole.MEMBER,
         OrganizationMembershipStatus.ACTIVE,
         now,
@@ -56,7 +60,7 @@ class OrganizationMemberControllerTest {
   @Test
   void addMember_shouldReturnCreated() throws Exception {
     CreateOrganizationMemberRequest request =
-        new CreateOrganizationMemberRequest(12L, OrganizationRole.MEMBER);
+        new CreateOrganizationMemberRequest(USER_ID, OrganizationRole.MEMBER);
 
     when(organizationMemberService.addMember(
             eq(ORGANIZATION_ID), any(CreateOrganizationMemberRequest.class)))
@@ -67,7 +71,10 @@ class OrganizationMemberControllerTest {
             post("/api/v1/organizations/{organizationId}/members", ORGANIZATION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-        .andExpect(status().isCreated());
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.userId").value(USER_ID))
+        .andExpect(jsonPath("$.data.fullName").value("Test User"))
+        .andExpect(jsonPath("$.data.email").value("test@example.com"));
 
     verify(organizationMemberService)
         .addMember(eq(ORGANIZATION_ID), any(CreateOrganizationMemberRequest.class));
@@ -113,7 +120,10 @@ class OrganizationMemberControllerTest {
 
     mockMvc
         .perform(get("/api/v1/organizations/{organizationId}/members", ORGANIZATION_ID))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data[0].userId").value(USER_ID))
+        .andExpect(jsonPath("$.data[0].fullName").value("Test User"))
+        .andExpect(jsonPath("$.data[0].email").value("test@example.com"));
 
     verify(organizationMemberService).getMembers(ORGANIZATION_ID);
   }
@@ -128,7 +138,10 @@ class OrganizationMemberControllerTest {
                 "/api/v1/organizations/{organizationId}/members/{memberId}",
                 ORGANIZATION_ID,
                 MEMBER_ID))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.userId").value(USER_ID))
+        .andExpect(jsonPath("$.data.fullName").value("Test User"))
+        .andExpect(jsonPath("$.data.email").value("test@example.com"));
 
     verify(organizationMemberService).getMember(ORGANIZATION_ID, MEMBER_ID);
   }
@@ -151,7 +164,9 @@ class OrganizationMemberControllerTest {
                     MEMBER_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.fullName").value("Test User"))
+        .andExpect(jsonPath("$.data.email").value("test@example.com"));
 
     verify(organizationMemberService)
         .updateMember(
