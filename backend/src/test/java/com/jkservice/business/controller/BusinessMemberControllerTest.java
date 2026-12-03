@@ -33,7 +33,6 @@ class BusinessMemberControllerTest {
 
   private MockMvc mockMvc;
   private ObjectMapper objectMapper;
-
   private BusinessMemberResponse response;
 
   private String baseUrl() {
@@ -54,6 +53,8 @@ class BusinessMemberControllerTest {
             ORGANIZATION_ID,
             BUSINESS_ID,
             20L,
+            "Test User",
+            "test@example.com",
             BusinessMemberRole.MANAGER,
             BusinessMembershipStatus.ACTIVE,
             null,

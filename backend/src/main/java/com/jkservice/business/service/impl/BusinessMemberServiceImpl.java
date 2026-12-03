@@ -14,7 +14,13 @@ import com.jkservice.logging.audit.service.AuditLogService;
 import com.jkservice.organization.entity.OrganizationMemberEntity;
 import com.jkservice.organization.enums.OrganizationMembershipStatus;
 import com.jkservice.organization.repository.OrganizationMemberRepository;
+import com.jkservice.user.entity.UserEntity;
+import com.jkservice.user.repository.UserRepository;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,12 +37,14 @@ public class BusinessMemberServiceImpl implements BusinessMemberService {
   private final BusinessMemberRepository businessMemberRepository;
   private final BusinessRepository businessRepository;
   private final OrganizationMemberRepository organizationMemberRepository;
+  private final UserRepository userRepository;
   private final BusinessMemberMapper businessMemberMapper;
   private final AuditLogService auditLogService;
 
   @Override
   public BusinessMemberResponse assignMember(
       Long organizationId, Long businessId, AssignBusinessMemberRequest request) {
+
     validateBusiness(organizationId, businessId);
 
     OrganizationMemberEntity organizationMember =
@@ -84,33 +92,80 @@ public class BusinessMemberServiceImpl implements BusinessMemberService {
         organizationMember.getId(),
         request.role());
 
-    return businessMemberMapper.toResponse(saved);
+    return businessMemberMapper.toResponse(saved, findUser(organizationMember));
   }
 
   @Override
   @Transactional(readOnly = true)
   public List<BusinessMemberResponse> getMembers(Long organizationId, Long businessId) {
+
     validateBusiness(organizationId, businessId);
 
-    return businessMemberRepository
-        .findAllByOrganizationIdAndBusinessIdOrderByIdAsc(organizationId, businessId)
-        .stream()
-        .map(businessMemberMapper::toResponse)
+    List<BusinessMemberEntity> members =
+        businessMemberRepository.findAllByOrganizationIdAndBusinessIdOrderByIdAsc(
+            organizationId, businessId);
+
+    if (members.isEmpty()) {
+      return List.of();
+    }
+
+    // Fetch all associated organization memberships in one batch.
+    Set<Long> organizationMemberIds =
+        members.stream()
+            .map(BusinessMemberEntity::getOrganizationMemberId)
+            .collect(Collectors.toSet());
+
+    Map<Long, OrganizationMemberEntity> organizationMembersById =
+        organizationMemberRepository.findAllById(organizationMemberIds).stream()
+            .collect(Collectors.toMap(OrganizationMemberEntity::getId, Function.identity()));
+
+    // Fetch all associated users in one batch.
+    Set<Long> userIds =
+        organizationMembersById.values().stream()
+            .map(OrganizationMemberEntity::getUserId)
+            .collect(Collectors.toSet());
+
+    Map<Long, UserEntity> usersById =
+        userRepository.findAllById(userIds).stream()
+            .collect(Collectors.toMap(UserEntity::getId, Function.identity()));
+
+    return members.stream()
+        .map(member -> {
+          OrganizationMemberEntity organizationMember =
+              organizationMembersById.get(member.getOrganizationMemberId());
+
+          if (organizationMember == null) {
+            throw new ResourceNotFoundException(
+                "Organization member not found with ID: " + member.getOrganizationMemberId());
+          }
+
+          UserEntity user = usersById.get(organizationMember.getUserId());
+
+          if (user == null) {
+            throw new ResourceNotFoundException(
+                "User not found with ID: " + organizationMember.getUserId());
+          }
+
+          return businessMemberMapper.toResponse(member, user);
+        })
         .toList();
   }
 
   @Override
   @Transactional(readOnly = true)
   public BusinessMemberResponse getMember(Long organizationId, Long businessId, Long memberId) {
+
     validateBusiness(organizationId, businessId);
 
-    return businessMemberMapper.toResponse(
-        findBusinessMember(organizationId, businessId, memberId));
+    BusinessMemberEntity entity = findBusinessMember(organizationId, businessId, memberId);
+
+    return businessMemberMapper.toResponse(entity, findUserForBusinessMember(entity));
   }
 
   @Override
   public BusinessMemberResponse updateMember(
       Long organizationId, Long businessId, Long memberId, UpdateBusinessMemberRequest request) {
+
     validateBusiness(organizationId, businessId);
 
     BusinessMemberEntity entity = findBusinessMember(organizationId, businessId, memberId);
@@ -148,11 +203,12 @@ public class BusinessMemberServiceImpl implements BusinessMemberService {
         request.role(),
         request.membershipStatus());
 
-    return businessMemberMapper.toResponse(updated);
+    return businessMemberMapper.toResponse(updated, findUserForBusinessMember(updated));
   }
 
   @Override
   public void unassignMember(Long organizationId, Long businessId, Long memberId) {
+
     validateBusiness(organizationId, businessId);
 
     BusinessMemberEntity entity = findBusinessMember(organizationId, businessId, memberId);
@@ -177,7 +233,29 @@ public class BusinessMemberServiceImpl implements BusinessMemberService {
         entity.getOrganizationMemberId());
   }
 
+  private UserEntity findUserForBusinessMember(BusinessMemberEntity entity) {
+
+    OrganizationMemberEntity organizationMember =
+        organizationMemberRepository
+            .findById(entity.getOrganizationMemberId())
+            .orElseThrow(() ->
+                new ResourceNotFoundException(
+                    "Organization member not found with ID: " + entity.getOrganizationMemberId()));
+
+    return findUser(organizationMember);
+  }
+
+  private UserEntity findUser(OrganizationMemberEntity organizationMember) {
+
+    return userRepository
+        .findById(organizationMember.getUserId())
+        .orElseThrow(() ->
+            new ResourceNotFoundException(
+                "User not found with ID: " + organizationMember.getUserId()));
+  }
+
   private void validateBusiness(Long organizationId, Long businessId) {
+
     boolean exists =
         businessRepository.findByIdAndOrganizationId(businessId, organizationId).isPresent();
 
@@ -189,6 +267,7 @@ public class BusinessMemberServiceImpl implements BusinessMemberService {
 
   private BusinessMemberEntity findBusinessMember(
       Long organizationId, Long businessId, Long memberId) {
+
     return businessMemberRepository
         .findByIdAndOrganizationIdAndBusinessId(memberId, organizationId, businessId)
         .orElseThrow(

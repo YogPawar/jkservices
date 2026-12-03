@@ -11,6 +11,7 @@ import {
   Select,
   Stack,
   TextField,
+  Typography,
 } from "@mui/material";
 
 const ROLES = ["OWNER", "ADMIN", "MEMBER"];
@@ -20,10 +21,12 @@ const OrganizationMemberForm = ({
   open,
   onClose,
   onSubmit,
+  users = [],
+  usersLoading = false,
   member = null,
   submitting = false,
 }) => {
-  const isEdit = Boolean(member);
+  const isEdit = member != null;
 
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState("MEMBER");
@@ -31,20 +34,29 @@ const OrganizationMemberForm = ({
   const [validationError, setValidationError] = useState("");
 
   useEffect(() => {
-    if (open) {
-      setUserId(member?.userId?.toString() || "");
-      setRole(member?.role || "MEMBER");
-      setMembershipStatus(member?.membershipStatus || "ACTIVE");
-      setValidationError("");
-    }
+    if (!open) return;
+
+    setUserId(member?.userId != null ? String(member.userId) : "");
+    setRole(ROLES.includes(member?.role) ? member.role : "MEMBER");
+    setMembershipStatus(
+      STATUSES.includes(member?.membershipStatus)
+        ? member.membershipStatus
+        : "ACTIVE",
+    );
+    setValidationError("");
   }, [open, member]);
+
+  const getUserDetails = (user) => ({
+    fullName: user.fullName || user.name || user.email || `User #${user.id}`,
+    email: user.email || "",
+  });
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setValidationError("");
 
     if (!isEdit && (!userId || Number(userId) <= 0)) {
-      setValidationError("Enter a valid platform user ID.");
+      setValidationError("Please select a valid platform user.");
       return;
     }
 
@@ -65,7 +77,12 @@ const OrganizationMemberForm = ({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog
+      open={open}
+      onClose={submitting ? undefined : onClose}
+      fullWidth
+      maxWidth="sm"
+    >
       <form onSubmit={handleSubmit}>
         <DialogTitle>
           {isEdit ? "Update Organization Member" : "Add Organization Member"}
@@ -73,17 +90,49 @@ const OrganizationMemberForm = ({
 
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            {!isEdit && (
+            {isEdit ? (
               <TextField
                 label="Platform User ID"
-                type="number"
+                value={member?.userId ?? ""}
+                fullWidth
+                disabled
+              />
+            ) : (
+              <TextField
+                select
+                required
+                label="Platform User"
                 value={userId}
                 onChange={(event) => setUserId(event.target.value)}
-                required
                 fullWidth
-                inputProps={{ min: 1 }}
-                helperText="Enter the ID of an existing platform user."
-              />
+                disabled={usersLoading || users.length === 0}
+                helperText={
+                  usersLoading
+                    ? "Loading platform users..."
+                    : users.length === 0
+                      ? "No platform users available."
+                      : "Select an existing platform user."
+                }
+              >
+                {users.map((user) => {
+                  const details = getUserDetails(user);
+
+                  return (
+                    <MenuItem key={user.id} value={String(user.id)}>
+                      <Stack spacing={0.25}>
+                        <Typography variant="body2" fontWeight={600}>
+                          {details.fullName}
+                        </Typography>
+                        {details.email && (
+                          <Typography variant="caption" color="text.secondary">
+                            {details.email}
+                          </Typography>
+                        )}
+                      </Stack>
+                    </MenuItem>
+                  );
+                })}
+              </TextField>
             )}
 
             <FormControl fullWidth>
@@ -92,6 +141,7 @@ const OrganizationMemberForm = ({
                 labelId="organization-member-role-label"
                 value={role}
                 label="Role"
+                disabled={submitting}
                 onChange={(event) => setRole(event.target.value)}
               >
                 {ROLES.map((value) => (
@@ -111,6 +161,7 @@ const OrganizationMemberForm = ({
                   labelId="organization-member-status-label"
                   value={membershipStatus}
                   label="Membership Status"
+                  disabled={submitting}
                   onChange={(event) => setMembershipStatus(event.target.value)}
                 >
                   {STATUSES.map((value) => (
@@ -123,9 +174,9 @@ const OrganizationMemberForm = ({
             )}
 
             {validationError && (
-              <div role="alert" style={{ color: "red" }}>
+              <Typography color="error" role="alert">
                 {validationError}
-              </div>
+              </Typography>
             )}
           </Stack>
         </DialogContent>
@@ -134,7 +185,11 @@ const OrganizationMemberForm = ({
           <Button onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" variant="contained" disabled={submitting}>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={submitting || (!isEdit && (!userId || usersLoading))}
+          >
             {submitting ? "Saving..." : isEdit ? "Save Changes" : "Add Member"}
           </Button>
         </DialogActions>

@@ -8,6 +8,7 @@ import {
   TextField,
   MenuItem,
   Stack,
+  Typography,
 } from "@mui/material";
 
 const ROLES = ["BUSINESS_ADMIN", "MANAGER", "OPERATOR", "VIEWER"];
@@ -48,15 +49,25 @@ export default function BusinessMemberForm({
 
     const success = await onSubmit(request);
 
-    if (success) onClose();
+    if (success) {
+      onClose();
+    }
   };
 
-  const getMemberLabel = (item) => {
+  const getMemberDetails = (item) => {
     const user = item.user || item;
-    const name =
-      user.fullName || user.name || user.email || `Member #${item.id}`;
 
-    return `${name} (ID: ${item.id})`;
+    const fullName =
+      item.fullName ||
+      user.fullName ||
+      user.name ||
+      item.email ||
+      user.email ||
+      `Member #${item.id}`;
+
+    const email = item.email || user.email || "";
+
+    return { fullName, email };
   };
 
   return (
@@ -88,17 +99,35 @@ export default function BusinessMemberForm({
                 value={organizationMemberId}
                 onChange={(e) => setOrganizationMemberId(e.target.value)}
                 fullWidth
+                helperText="Select an active organization member to assign."
               >
                 {organizationMembers
                   .filter(
                     (item) =>
                       item.membershipStatus === "ACTIVE" && item.id != null,
                   )
-                  .map((item) => (
-                    <MenuItem key={item.id} value={item.id}>
-                      {getMemberLabel(item)}
-                    </MenuItem>
-                  ))}
+                  .map((item) => {
+                    const details = getMemberDetails(item);
+
+                    return (
+                      <MenuItem key={item.id} value={item.id}>
+                        <Stack spacing={0.25}>
+                          <Typography variant="body2" fontWeight={600}>
+                            {details.fullName}
+                          </Typography>
+
+                          {details.email && (
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              {details.email}
+                            </Typography>
+                          )}
+                        </Stack>
+                      </MenuItem>
+                    );
+                  })}
               </TextField>
             )}
 
@@ -140,6 +169,7 @@ export default function BusinessMemberForm({
           <Button onClick={onClose} disabled={saving}>
             Cancel
           </Button>
+
           <Button
             type="submit"
             variant="contained"

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -10,6 +10,8 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AddIcon from "@mui/icons-material/Add";
+
+import apiClient from "../../../api/client";
 import useOrganizationMembers from "../hooks/useOrganizationMembers";
 import OrganizationMemberForm from "../components/OrganizationMemberForm";
 import OrganizationMemberTable from "../components/OrganizationMemberTable";
@@ -18,13 +20,69 @@ const OrganizationMembersPage = () => {
   const { organizationId } = useParams();
   const navigate = useNavigate();
 
-  const { members, loading, error, addMember, updateMember, removeMember } =
-    useOrganizationMembers(organizationId);
+  const {
+    members = [],
+    loading,
+    error,
+    addMember,
+    updateMember,
+    removeMember,
+  } = useOrganizationMembers(organizationId);
+
+  const [users, setUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState("");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState("");
+
+  // Fetch platform users for the Add Organization Member dropdown.
+  useEffect(() => {
+    const fetchUsers = async () => {
+      setUsersLoading(true);
+      setUsersError("");
+
+      try {
+        const response = await apiClient.get("/users");
+
+        const responseData = response.data;
+
+        const userList = Array.isArray(responseData)
+          ? responseData
+          : Array.isArray(responseData?.content)
+            ? responseData.content
+            : Array.isArray(responseData?.data)
+              ? responseData.data
+              : [];
+
+        setUsers(userList);
+      } catch (err) {
+        setUsers([]);
+        setUsersError(
+          err.response?.data?.detail ||
+            err.response?.data?.message ||
+            "Unable to load platform users.",
+        );
+      } finally {
+        setUsersLoading(false);
+      }
+    };
+
+    fetchUsers();
+  }, []);
+
+  // Do not offer users who are already members of this organization.
+  const availableUsers = useMemo(() => {
+    const existingUserIds = new Set(
+      members.map((member) => String(member.userId)),
+    );
+
+    return users.filter(
+      (user) => user.id != null && !existingUserIds.has(String(user.id)),
+    );
+  }, [users, members]);
 
   const openAddDialog = () => {
     setSelectedMember(null);
@@ -40,6 +98,7 @@ const OrganizationMembersPage = () => {
 
   const closeDialog = () => {
     if (submitting) return;
+
     setDialogOpen(false);
     setSelectedMember(null);
   };
@@ -54,12 +113,16 @@ const OrganizationMembersPage = () => {
       } else {
         await addMember(payload);
       }
+
+      setDialogOpen(false);
+      setSelectedMember(null);
     } catch (err) {
       setActionError(
         err.response?.data?.detail ||
           err.response?.data?.message ||
           "Unable to save organization membership.",
       );
+
       throw err;
     } finally {
       setSubmitting(false);
@@ -68,7 +131,7 @@ const OrganizationMembersPage = () => {
 
   const handleRemove = async (member) => {
     const confirmed = window.confirm(
-      `Remove user ${member.userId} from this organization? This will not delete the platform user.`,
+      `Remove ${member.fullName || `user ${member.userId}`} from this organization? This will not delete the platform user.`,
     );
 
     if (!confirmed) return;
@@ -127,9 +190,16 @@ const OrganizationMembersPage = () => {
           {error}
         </Alert>
       )}
+
       {actionError && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {actionError}
+        </Alert>
+      )}
+
+      {usersError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {usersError}
         </Alert>
       )}
 
@@ -150,6 +220,8 @@ const OrganizationMembersPage = () => {
         open={dialogOpen}
         onClose={closeDialog}
         onSubmit={handleSubmit}
+        users={availableUsers}
+        usersLoading={usersLoading}
         member={selectedMember}
         submitting={submitting}
       />

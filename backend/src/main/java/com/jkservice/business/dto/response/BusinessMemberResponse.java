@@ -12,6 +12,8 @@ public record BusinessMemberResponse(
     @Schema(description = "Business ID", example = "5") Long businessId,
     @Schema(description = "Organization membership ID of the assigned member", example = "12")
         Long organizationMemberId,
+    @Schema(description = "Full name of the assigned user", example = "John Smith") String fullName,
+    @Schema(description = "Email of the assigned user", example = "john@example.com") String email,
     @Schema(description = "Role assigned within this business", example = "MANAGER")
         BusinessMemberRole role,
     @Schema(description = "Business membership status", example = "ACTIVE")

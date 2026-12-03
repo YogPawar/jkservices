@@ -9,15 +9,36 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
+@Testcontainers
 @SpringBootTest
+@ActiveProfiles("test")
 @Transactional
 class UserRepositoryTest {
 
-  @Autowired private UserRepository userRepository;
+  @Container
+  static final MySQLContainer<?> MYSQL =
+          new MySQLContainer<>("mysql:8.4");
 
-  @Autowired private EntityManager entityManager;
+  @DynamicPropertySource
+  static void configureDatasource(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
+    registry.add("spring.datasource.username", MYSQL::getUsername);
+    registry.add("spring.datasource.password", MYSQL::getPassword);
+  }
+
+  @Autowired
+  private UserRepository userRepository;
+
+  @Autowired
+  private EntityManager entityManager;
 
   @Test
   void shouldSaveUserSuccessfully() {
@@ -33,16 +54,19 @@ class UserRepositoryTest {
 
   @Test
   void shouldFindUserByEmail() {
-    UserEntity user = userRepository.saveAndFlush(createUser("user2@test.com"));
+    UserEntity user =
+            userRepository.saveAndFlush(createUser("user2@test.com"));
 
-    assertTrue(userRepository.findByEmailIgnoreCase(user.getEmail()).isPresent());
+    assertTrue(
+            userRepository.findByEmailIgnoreCase(user.getEmail()).isPresent());
   }
 
   @Test
   void shouldFindUserByEmailIgnoringCase() {
     userRepository.saveAndFlush(createUser("user3@test.com"));
 
-    assertTrue(userRepository.findByEmailIgnoreCase("USER3@TEST.COM").isPresent());
+    assertTrue(
+            userRepository.findByEmailIgnoreCase("USER3@TEST.COM").isPresent());
   }
 
   @Test
@@ -64,12 +88,14 @@ class UserRepositoryTest {
     UserEntity duplicate = createUser("duplicate@test.com");
 
     assertThrows(
-        DataIntegrityViolationException.class, () -> userRepository.saveAndFlush(duplicate));
+            DataIntegrityViolationException.class,
+            () -> userRepository.saveAndFlush(duplicate));
   }
 
   @Test
   void shouldPopulateDatabaseManagedTimestamps() {
-    UserEntity user = userRepository.saveAndFlush(createUser("timestamp@test.com"));
+    UserEntity user =
+            userRepository.saveAndFlush(createUser("timestamp@test.com"));
 
     entityManager.refresh(user);
 

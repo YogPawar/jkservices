@@ -83,11 +83,17 @@ export default function BusinessMembersPage() {
           });
         }
       } finally {
-        if (active) setOrganizationMembersLoading(false);
+        if (active) {
+          setOrganizationMembersLoading(false);
+        }
       }
     };
 
-    if (organizationId) loadOrganizationMembers();
+    if (organizationId) {
+      loadOrganizationMembers();
+    } else {
+      setOrganizationMembersLoading(false);
+    }
 
     return () => {
       active = false;
@@ -106,7 +112,11 @@ export default function BusinessMembersPage() {
   }, [members, organizationMembers]);
 
   const showNotification = (message, severity = "success") => {
-    setNotification({ open: true, message, severity });
+    setNotification({
+      open: true,
+      message,
+      severity,
+    });
   };
 
   const handleAssign = () => {
@@ -140,16 +150,20 @@ export default function BusinessMembersPage() {
 
     setRemoving(true);
 
-    const success = await unassignMember(removeTarget.id);
+    try {
+      const success = await unassignMember(removeTarget.id);
 
-    if (success) {
-      showNotification("Business member removed successfully.");
-      setRemoveTarget(null);
-    } else {
+      if (success) {
+        showNotification("Business member removed successfully.");
+        setRemoveTarget(null);
+      } else {
+        showNotification("Unable to remove business member.", "error");
+      }
+    } catch {
       showNotification("Unable to remove business member.", "error");
+    } finally {
+      setRemoving(false);
     }
-
-    setRemoving(false);
   };
 
   const activeCount = members.filter(
@@ -160,9 +174,12 @@ export default function BusinessMembersPage() {
     (member) => member.membershipStatus === "SUSPENDED",
   ).length;
 
+  const getMemberName = (member) => member?.fullName?.trim() || "this member";
+
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Stack spacing={3}>
+        {/* Page Header */}
         <Box>
           <Button
             startIcon={<ArrowBackIcon />}
@@ -182,6 +199,7 @@ export default function BusinessMembersPage() {
               <Typography variant="h4" fontWeight={700}>
                 Business Members
               </Typography>
+
               <Typography color="text.secondary">
                 Manage access and roles for this business.
               </Typography>
@@ -200,11 +218,13 @@ export default function BusinessMembersPage() {
           </Stack>
         </Box>
 
+        {/* Member Summary */}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <Paper sx={{ p: 2, flex: 1 }}>
             <Typography color="text.secondary" variant="body2">
               Total Members
             </Typography>
+
             <Typography variant="h4" fontWeight={700}>
               {members.length}
             </Typography>
@@ -214,6 +234,7 @@ export default function BusinessMembersPage() {
             <Typography color="text.secondary" variant="body2">
               Active Members
             </Typography>
+
             <Typography variant="h4" fontWeight={700}>
               {activeCount}
             </Typography>
@@ -223,21 +244,28 @@ export default function BusinessMembersPage() {
             <Typography color="text.secondary" variant="body2">
               Suspended Members
             </Typography>
+
             <Typography variant="h4" fontWeight={700}>
               {suspendedCount}
             </Typography>
           </Paper>
         </Stack>
 
+        {/* Error State */}
         {error && <Alert severity="error">{error}</Alert>}
 
+        {/* Organization Members Loading */}
         {organizationMembersLoading && (
           <Stack direction="row" spacing={2} alignItems="center">
             <CircularProgress size={20} />
-            <Typography>Loading organization members...</Typography>
+
+            <Typography color="text.secondary">
+              Loading organization members...
+            </Typography>
           </Stack>
         )}
 
+        {/* Business Members Table */}
         <BusinessMemberTable
           members={members}
           organizationMembers={organizationMembers}
@@ -247,6 +275,7 @@ export default function BusinessMembersPage() {
         />
       </Stack>
 
+      {/* Assign / Edit Business Member */}
       <BusinessMemberForm
         open={formOpen}
         onClose={() => setFormOpen(false)}
@@ -256,19 +285,38 @@ export default function BusinessMembersPage() {
         saving={saving}
       />
 
+      {/* Remove Confirmation */}
       <Dialog
         open={Boolean(removeTarget)}
         onClose={removing ? undefined : () => setRemoveTarget(null)}
+        maxWidth="xs"
+        fullWidth
       >
         <DialogTitle>Remove Business Member?</DialogTitle>
+
         <DialogContent>
-          This removes organization member #{removeTarget?.organizationMemberId}{" "}
-          from this business. Their organization membership remains unchanged.
+          <Typography>
+            Are you sure you want to remove{" "}
+            <strong>{getMemberName(removeTarget)}</strong> from this business?
+          </Typography>
+
+          {removeTarget?.email && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              {removeTarget.email}
+            </Typography>
+          )}
+
+          <Alert severity="info" sx={{ mt: 2 }}>
+            Their organization membership will remain unchanged. Only their
+            access to this business will be removed.
+          </Alert>
         </DialogContent>
+
         <DialogActions>
           <Button onClick={() => setRemoveTarget(null)} disabled={removing}>
             Cancel
           </Button>
+
           <Button
             color="error"
             variant="contained"
@@ -280,6 +328,7 @@ export default function BusinessMembersPage() {
         </DialogActions>
       </Dialog>
 
+      {/* Notifications */}
       <Snackbar
         open={notification.open}
         autoHideDuration={4000}

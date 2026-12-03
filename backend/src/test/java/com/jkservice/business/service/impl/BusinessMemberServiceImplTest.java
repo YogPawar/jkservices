@@ -19,8 +19,11 @@ import com.jkservice.logging.audit.service.AuditLogService;
 import com.jkservice.organization.entity.OrganizationMemberEntity;
 import com.jkservice.organization.enums.OrganizationMembershipStatus;
 import com.jkservice.organization.repository.OrganizationMemberRepository;
+import com.jkservice.user.entity.UserEntity;
+import com.jkservice.user.repository.UserRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,12 +38,15 @@ class BusinessMemberServiceImplTest {
   private static final Long BUSINESS_ID = 10L;
   private static final Long ORGANIZATION_MEMBER_ID = 20L;
   private static final Long BUSINESS_MEMBER_ID = 30L;
+  private static final Long USER_ID = 5L;
 
   @Mock private BusinessMemberRepository businessMemberRepository;
 
   @Mock private BusinessRepository businessRepository;
 
   @Mock private OrganizationMemberRepository organizationMemberRepository;
+
+  @Mock private UserRepository userRepository;
 
   @Mock private BusinessMemberMapper businessMemberMapper;
 
@@ -50,6 +56,7 @@ class BusinessMemberServiceImplTest {
 
   private OrganizationMemberEntity organizationMember;
   private BusinessMemberEntity businessMember;
+  private UserEntity user;
   private BusinessMemberResponse response;
 
   @BeforeEach
@@ -57,19 +64,16 @@ class BusinessMemberServiceImplTest {
     organizationMember = new OrganizationMemberEntity();
     organizationMember.setId(ORGANIZATION_MEMBER_ID);
     organizationMember.setOrganizationId(ORGANIZATION_ID);
+    organizationMember.setUserId(USER_ID);
+
+    user = new UserEntity();
+    user.setId(USER_ID);
+    user.setFullName("Test User");
+    user.setEmail("test@example.com");
 
     businessMember = createBusinessMember();
 
-    response =
-        new BusinessMemberResponse(
-            BUSINESS_MEMBER_ID,
-            ORGANIZATION_ID,
-            BUSINESS_ID,
-            ORGANIZATION_MEMBER_ID,
-            BusinessMemberRole.MANAGER,
-            BusinessMembershipStatus.ACTIVE,
-            null,
-            null);
+    response = createResponse(BusinessMemberRole.MANAGER, BusinessMembershipStatus.ACTIVE);
   }
 
   @Test
@@ -77,8 +81,7 @@ class BusinessMemberServiceImplTest {
     AssignBusinessMemberRequest request =
         new AssignBusinessMemberRequest(ORGANIZATION_MEMBER_ID, BusinessMemberRole.MANAGER);
 
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(organizationMemberRepository.findByIdAndOrganizationIdAndMembershipStatus(
             ORGANIZATION_MEMBER_ID, ORGANIZATION_ID, OrganizationMembershipStatus.ACTIVE))
@@ -95,13 +98,17 @@ class BusinessMemberServiceImplTest {
           return entity;
         });
 
-    when(businessMemberMapper.toResponse(any(BusinessMemberEntity.class))).thenReturn(response);
+    when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+    when(businessMemberMapper.toResponse(any(BusinessMemberEntity.class), eq(user)))
+        .thenReturn(response);
 
     BusinessMemberResponse result =
         businessMemberService.assignMember(ORGANIZATION_ID, BUSINESS_ID, request);
 
     assertNotNull(result);
     assertEquals(BUSINESS_MEMBER_ID, result.id());
+    assertEquals("Test User", result.fullName());
+    assertEquals("test@example.com", result.email());
     assertEquals(BusinessMemberRole.MANAGER, result.role());
 
     verify(businessMemberRepository)
@@ -145,8 +152,7 @@ class BusinessMemberServiceImplTest {
     AssignBusinessMemberRequest request =
         new AssignBusinessMemberRequest(ORGANIZATION_MEMBER_ID, BusinessMemberRole.MANAGER);
 
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(organizationMemberRepository.findByIdAndOrganizationIdAndMembershipStatus(
             ORGANIZATION_MEMBER_ID, ORGANIZATION_ID, OrganizationMembershipStatus.ACTIVE))
@@ -164,8 +170,7 @@ class BusinessMemberServiceImplTest {
     AssignBusinessMemberRequest request =
         new AssignBusinessMemberRequest(ORGANIZATION_MEMBER_ID, BusinessMemberRole.MANAGER);
 
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(organizationMemberRepository.findByIdAndOrganizationIdAndMembershipStatus(
             ORGANIZATION_MEMBER_ID, ORGANIZATION_ID, OrganizationMembershipStatus.ACTIVE))
@@ -180,30 +185,40 @@ class BusinessMemberServiceImplTest {
         () -> businessMemberService.assignMember(ORGANIZATION_ID, BUSINESS_ID, request));
 
     verify(businessMemberRepository, never()).save(any());
+    verifyNoInteractions(userRepository);
   }
 
   @Test
-  void getMembers_shouldReturnBusinessMembers() {
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+  void getMembers_shouldReturnBusinessMembersWithUserDetails() {
+    mockValidBusiness();
 
     when(businessMemberRepository.findAllByOrganizationIdAndBusinessIdOrderByIdAsc(
             ORGANIZATION_ID, BUSINESS_ID))
         .thenReturn(List.of(businessMember));
 
-    when(businessMemberMapper.toResponse(businessMember)).thenReturn(response);
+    when(organizationMemberRepository.findAllById(Set.of(ORGANIZATION_MEMBER_ID)))
+        .thenReturn(List.of(organizationMember));
+
+    when(userRepository.findAllById(Set.of(USER_ID))).thenReturn(List.of(user));
+
+    when(businessMemberMapper.toResponse(businessMember, user)).thenReturn(response);
 
     List<BusinessMemberResponse> result =
         businessMemberService.getMembers(ORGANIZATION_ID, BUSINESS_ID);
 
     assertEquals(1, result.size());
     assertEquals(BUSINESS_MEMBER_ID, result.get(0).id());
+    assertEquals("Test User", result.get(0).fullName());
+    assertEquals("test@example.com", result.get(0).email());
+
+    verify(organizationMemberRepository).findAllById(Set.of(ORGANIZATION_MEMBER_ID));
+    verify(userRepository).findAllById(Set.of(USER_ID));
+    verify(businessMemberMapper).toResponse(businessMember, user);
   }
 
   @Test
   void getMembers_shouldReturnEmptyListWhenNoMembersExist() {
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(businessMemberRepository.findAllByOrganizationIdAndBusinessIdOrderByIdAsc(
             ORGANIZATION_ID, BUSINESS_ID))
@@ -213,29 +228,30 @@ class BusinessMemberServiceImplTest {
         businessMemberService.getMembers(ORGANIZATION_ID, BUSINESS_ID);
 
     assertTrue(result.isEmpty());
+
+    verifyNoInteractions(organizationMemberRepository);
+    verifyNoInteractions(userRepository);
+    verifyNoInteractions(businessMemberMapper);
   }
 
   @Test
-  void getMember_shouldReturnMember() {
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+  void getMember_shouldReturnMemberWithUserDetails() {
+    mockValidBusiness();
+    mockSingleMemberLookup();
 
-    when(businessMemberRepository.findByIdAndOrganizationIdAndBusinessId(
-            BUSINESS_MEMBER_ID, ORGANIZATION_ID, BUSINESS_ID))
-        .thenReturn(Optional.of(businessMember));
-
-    when(businessMemberMapper.toResponse(businessMember)).thenReturn(response);
+    when(businessMemberMapper.toResponse(businessMember, user)).thenReturn(response);
 
     BusinessMemberResponse result =
         businessMemberService.getMember(ORGANIZATION_ID, BUSINESS_ID, BUSINESS_MEMBER_ID);
 
     assertEquals(BUSINESS_MEMBER_ID, result.id());
+    assertEquals("Test User", result.fullName());
+    assertEquals("test@example.com", result.email());
   }
 
   @Test
   void getMember_shouldRejectMemberFromAnotherBusinessOrOrganization() {
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(businessMemberRepository.findByIdAndOrganizationIdAndBusinessId(
             BUSINESS_MEMBER_ID, ORGANIZATION_ID, BUSINESS_ID))
@@ -244,6 +260,9 @@ class BusinessMemberServiceImplTest {
     assertThrows(
         ResourceNotFoundException.class,
         () -> businessMemberService.getMember(ORGANIZATION_ID, BUSINESS_ID, BUSINESS_MEMBER_ID));
+
+    verifyNoInteractions(organizationMemberRepository);
+    verifyNoInteractions(userRepository);
   }
 
   @Test
@@ -252,8 +271,7 @@ class BusinessMemberServiceImplTest {
         new UpdateBusinessMemberRequest(
             BusinessMemberRole.OPERATOR, BusinessMembershipStatus.SUSPENDED);
 
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(businessMemberRepository.findByIdAndOrganizationIdAndBusinessId(
             BUSINESS_MEMBER_ID, ORGANIZATION_ID, BUSINESS_ID))
@@ -261,18 +279,12 @@ class BusinessMemberServiceImplTest {
 
     when(businessMemberRepository.save(businessMember)).thenReturn(businessMember);
 
-    BusinessMemberResponse updatedResponse =
-        new BusinessMemberResponse(
-            BUSINESS_MEMBER_ID,
-            ORGANIZATION_ID,
-            BUSINESS_ID,
-            ORGANIZATION_MEMBER_ID,
-            BusinessMemberRole.OPERATOR,
-            BusinessMembershipStatus.SUSPENDED,
-            null,
-            null);
+    mockSingleMemberUserLookup();
 
-    when(businessMemberMapper.toResponse(businessMember)).thenReturn(updatedResponse);
+    BusinessMemberResponse updatedResponse =
+        createResponse(BusinessMemberRole.OPERATOR, BusinessMembershipStatus.SUSPENDED);
+
+    when(businessMemberMapper.toResponse(businessMember, user)).thenReturn(updatedResponse);
 
     BusinessMemberResponse result =
         businessMemberService.updateMember(
@@ -280,6 +292,8 @@ class BusinessMemberServiceImplTest {
 
     assertEquals(BusinessMemberRole.OPERATOR, result.role());
     assertEquals(BusinessMembershipStatus.SUSPENDED, result.membershipStatus());
+    assertEquals("Test User", result.fullName());
+    assertEquals("test@example.com", result.email());
 
     verify(auditLogService)
         .record(
@@ -298,8 +312,7 @@ class BusinessMemberServiceImplTest {
         new UpdateBusinessMemberRequest(
             BusinessMemberRole.OPERATOR, BusinessMembershipStatus.ACTIVE);
 
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(businessMemberRepository.findByIdAndOrganizationIdAndBusinessId(
             BUSINESS_MEMBER_ID, ORGANIZATION_ID, BUSINESS_ID))
@@ -312,12 +325,12 @@ class BusinessMemberServiceImplTest {
                 ORGANIZATION_ID, BUSINESS_ID, BUSINESS_MEMBER_ID, request));
 
     verify(businessMemberRepository, never()).save(any());
+    verifyNoInteractions(userRepository);
   }
 
   @Test
   void unassignMember_shouldDeleteOnlyBusinessMembership() {
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(businessMemberRepository.findByIdAndOrganizationIdAndBusinessId(
             BUSINESS_MEMBER_ID, ORGANIZATION_ID, BUSINESS_ID))
@@ -338,12 +351,12 @@ class BusinessMemberServiceImplTest {
             contains(ORGANIZATION_MEMBER_ID.toString()));
 
     verifyNoInteractions(organizationMemberRepository);
+    verifyNoInteractions(userRepository);
   }
 
   @Test
   void unassignMember_shouldRejectUnknownMember() {
-    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
-        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+    mockValidBusiness();
 
     when(businessMemberRepository.findByIdAndOrganizationIdAndBusinessId(
             BUSINESS_MEMBER_ID, ORGANIZATION_ID, BUSINESS_ID))
@@ -357,6 +370,26 @@ class BusinessMemberServiceImplTest {
     verify(businessMemberRepository, never()).delete(any());
   }
 
+  private void mockValidBusiness() {
+    when(businessRepository.findByIdAndOrganizationId(BUSINESS_ID, ORGANIZATION_ID))
+        .thenReturn(Optional.of(mock(com.jkservice.business.entity.BusinessEntity.class)));
+  }
+
+  private void mockSingleMemberLookup() {
+    when(businessMemberRepository.findByIdAndOrganizationIdAndBusinessId(
+            BUSINESS_MEMBER_ID, ORGANIZATION_ID, BUSINESS_ID))
+        .thenReturn(Optional.of(businessMember));
+
+    mockSingleMemberUserLookup();
+  }
+
+  private void mockSingleMemberUserLookup() {
+    when(organizationMemberRepository.findById(ORGANIZATION_MEMBER_ID))
+        .thenReturn(Optional.of(organizationMember));
+
+    when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+  }
+
   private BusinessMemberEntity createBusinessMember() {
     BusinessMemberEntity entity = new BusinessMemberEntity();
     entity.setId(BUSINESS_MEMBER_ID);
@@ -366,5 +399,21 @@ class BusinessMemberServiceImplTest {
     entity.setRole("MANAGER");
     entity.setMembershipStatus("ACTIVE");
     return entity;
+  }
+
+  private BusinessMemberResponse createResponse(
+      BusinessMemberRole role, BusinessMembershipStatus status) {
+
+    return new BusinessMemberResponse(
+        BUSINESS_MEMBER_ID,
+        ORGANIZATION_ID,
+        BUSINESS_ID,
+        ORGANIZATION_MEMBER_ID,
+        "Test User",
+        "test@example.com",
+        role,
+        status,
+        null,
+        null);
   }
 }
