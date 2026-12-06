@@ -1,7 +1,7 @@
-package com.jkservice.auth.api;
+package com.jkservice.registration.api;
 
-import com.jkservice.auth.dto.response.RegistrationResponse;
-import com.jkservice.auth.application.RegistrationService;
+import com.jkservice.registration.dto.response.RegistrationResponse;
+import com.jkservice.registration.application.RegistrationService;
 import com.jkservice.organization.dto.request.CreateOrganizationRequest;
 import com.jkservice.organization.dto.request.JoinOrganizationRequest;
 import jakarta.validation.Valid;
@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/auth")
+@RequestMapping("/api/v1/registration")
 public class RegistrationController {
 
   private final RegistrationService service;

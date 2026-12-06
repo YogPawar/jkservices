@@ -1,6 +1,6 @@
-package com.jkservice.auth.application;
+package com.jkservice.registration.application;
 
-import com.jkservice.auth.dto.response.RegistrationResponse;
+import com.jkservice.registration.dto.response.RegistrationResponse;
 import com.jkservice.user.entity.UserEntity;
 import com.jkservice.user.repository.UserRepository;
 import com.jkservice.common.exception.BusinessException;

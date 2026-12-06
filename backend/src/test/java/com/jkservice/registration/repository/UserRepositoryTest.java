@@ -1,4 +1,4 @@
-package com.jkservice.auth.repository;
+package com.jkservice.registration.repository;
 
 import static org.junit.jupiter.api.Assertions.*;
 

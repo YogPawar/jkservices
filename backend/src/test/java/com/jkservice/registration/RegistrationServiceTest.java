@@ -1,4 +1,4 @@
-package com.jkservice.auth;
+package com.jkservice.registration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -7,8 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.jkservice.auth.dto.response.RegistrationResponse;
-import com.jkservice.auth.application.RegistrationService;
+import com.jkservice.registration.dto.response.RegistrationResponse;
+import com.jkservice.registration.application.RegistrationService;
 import com.jkservice.user.entity.UserEntity;
 import com.jkservice.user.repository.UserRepository;
 import com.jkservice.common.exception.BusinessException;
