@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.jkservice.business.entity.BusinessEntity;
 import com.jkservice.business.repository.BusinessRepository;
+import com.jkservice.business.service.BusinessAccessService;
 import com.jkservice.common.exception.BusinessException;
 import com.jkservice.common.exception.ResourceNotFoundException;
 import com.jkservice.customer.entity.CustomerEntity;
@@ -40,6 +41,7 @@ class FarmerServiceImplTest {
   @Mock private FarmerMapper farmerMapper;
   @Mock private CustomerCodeGenerator customerCodeGenerator;
   @Mock private FarmerCodeGenerator farmerCodeGenerator;
+  @Mock private BusinessAccessService businessAccessService;
 
   @InjectMocks private FarmerServiceImpl farmerService;
 
@@ -75,6 +77,10 @@ class FarmerServiceImplTest {
     createRequest = new CreateFarmerRequest("Ramesh", "9876543210", "Pune", "Farm address", true);
   }
 
+  // ---------------------------------------------------------------------------
+  // Create farmer
+  // ---------------------------------------------------------------------------
+
   @Test
   void shouldCreateFarmerAndCustomerSuccessfully() {
     when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.of(business));
@@ -104,6 +110,7 @@ class FarmerServiceImplTest {
 
     assertSame(expected, result);
 
+    verify(businessAccessService).requireBusinessWriteAccess(BUSINESS_ID);
     verify(customerRepository).save(customer);
     verify(farmerRepository).save(farmer);
     verify(farmerMapper).toFarmerEntity(createRequest, BUSINESS_ID, CUSTOMER_ID, "F-ABC123");
@@ -116,6 +123,8 @@ class FarmerServiceImplTest {
     assertThrows(
         ResourceNotFoundException.class,
         () -> farmerService.createFarmer(BUSINESS_ID, createRequest));
+
+    verify(businessAccessService).requireBusinessWriteAccess(BUSINESS_ID);
 
     verifyNoInteractions(
         customerRepository,
@@ -134,6 +143,8 @@ class FarmerServiceImplTest {
     assertThrows(
         BusinessException.class, () -> farmerService.createFarmer(BUSINESS_ID, createRequest));
 
+    verify(businessAccessService).requireBusinessWriteAccess(BUSINESS_ID);
+
     verifyNoInteractions(
         customerRepository,
         farmerRepository,
@@ -141,6 +152,10 @@ class FarmerServiceImplTest {
         farmerCodeGenerator,
         farmerMapper);
   }
+
+  // ---------------------------------------------------------------------------
+  // Get farmers
+  // ---------------------------------------------------------------------------
 
   @Test
   void shouldReturnFarmersBelongingToBusiness() {
@@ -167,6 +182,7 @@ class FarmerServiceImplTest {
     assertEquals(1, result.size());
     assertSame(expected, result.get(0));
 
+    verify(businessAccessService).requireBusinessReadAccess(BUSINESS_ID);
     verify(farmerRepository).findAllByBusinessId(BUSINESS_ID);
     verify(customerRepository).findByIdAndBusinessId(CUSTOMER_ID, BUSINESS_ID);
   }
@@ -179,8 +195,14 @@ class FarmerServiceImplTest {
     List<FarmerResponse> result = farmerService.getFarmers(BUSINESS_ID);
 
     assertTrue(result.isEmpty());
+
+    verify(businessAccessService).requireBusinessReadAccess(BUSINESS_ID);
     verifyNoInteractions(customerRepository);
   }
+
+  // ---------------------------------------------------------------------------
+  // Get farmer
+  // ---------------------------------------------------------------------------
 
   @Test
   void shouldRetrieveFarmerWithinOwningBusiness() {
@@ -205,6 +227,8 @@ class FarmerServiceImplTest {
     FarmerResponse result = farmerService.getFarmer(BUSINESS_ID, FARMER_ID);
 
     assertSame(expected, result);
+
+    verify(businessAccessService).requireBusinessReadAccess(BUSINESS_ID);
     verify(farmerRepository).findByIdAndBusinessId(FARMER_ID, BUSINESS_ID);
     verify(customerRepository).findByIdAndBusinessId(CUSTOMER_ID, BUSINESS_ID);
   }
@@ -217,8 +241,13 @@ class FarmerServiceImplTest {
     assertThrows(
         ResourceNotFoundException.class, () -> farmerService.getFarmer(BUSINESS_ID, FARMER_ID));
 
+    verify(businessAccessService).requireBusinessReadAccess(BUSINESS_ID);
     verifyNoInteractions(customerRepository, farmerMapper);
   }
+
+  // ---------------------------------------------------------------------------
+  // Update farmer
+  // ---------------------------------------------------------------------------
 
   @Test
   void shouldUpdateCustomerAndFarmerSuccessfully() {
@@ -247,21 +276,10 @@ class FarmerServiceImplTest {
     FarmerResponse result = farmerService.updateFarmer(BUSINESS_ID, FARMER_ID, request);
 
     assertSame(expected, result);
+
+    verify(businessAccessService).requireBusinessWriteAccess(BUSINESS_ID);
     verify(farmerMapper).updateCustomerEntity(request, customer);
     verify(farmerMapper).updateFarmerEntity(request, farmer);
-  }
-
-  @Test
-  void shouldSoftDeactivateCustomerSuccessfully() {
-    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.of(business));
-    when(farmerRepository.findByIdAndBusinessId(FARMER_ID, BUSINESS_ID))
-        .thenReturn(Optional.of(farmer));
-    when(customerRepository.findByIdAndBusinessId(CUSTOMER_ID, BUSINESS_ID))
-        .thenReturn(Optional.of(customer));
-
-    farmerService.deactivateFarmer(BUSINESS_ID, FARMER_ID);
-
-    assertFalse(customer.isActive());
   }
 
   @Test
@@ -275,6 +293,25 @@ class FarmerServiceImplTest {
         ResourceNotFoundException.class,
         () -> farmerService.updateFarmer(BUSINESS_ID, FARMER_ID, request));
 
+    verify(businessAccessService).requireBusinessWriteAccess(BUSINESS_ID);
     verifyNoInteractions(farmerRepository, customerRepository, farmerMapper);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Deactivate farmer
+  // ---------------------------------------------------------------------------
+
+  @Test
+  void shouldSoftDeactivateCustomerSuccessfully() {
+    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.of(business));
+    when(farmerRepository.findByIdAndBusinessId(FARMER_ID, BUSINESS_ID))
+        .thenReturn(Optional.of(farmer));
+    when(customerRepository.findByIdAndBusinessId(CUSTOMER_ID, BUSINESS_ID))
+        .thenReturn(Optional.of(customer));
+
+    farmerService.deactivateFarmer(BUSINESS_ID, FARMER_ID);
+
+    verify(businessAccessService).requireBusinessWriteAccess(BUSINESS_ID);
+    assertFalse(customer.isActive());
   }
 }

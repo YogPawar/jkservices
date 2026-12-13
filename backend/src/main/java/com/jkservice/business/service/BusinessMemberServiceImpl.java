@@ -1,4 +1,4 @@
-package com.jkservice.business.service.impl;
+package com.jkservice.business.service;
 
 import com.jkservice.business.dto.request.AssignBusinessMemberRequest;
 import com.jkservice.business.dto.request.UpdateBusinessMemberRequest;

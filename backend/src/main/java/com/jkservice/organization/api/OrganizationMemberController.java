@@ -1,4 +1,4 @@
-package com.jkservice.organization.controller;
+package com.jkservice.organization.api;
 
 import com.jkservice.common.response.ApiResponse;
 import com.jkservice.organization.dto.request.CreateOrganizationMemberRequest;
@@ -8,6 +8,7 @@ import com.jkservice.organization.service.OrganizationMemberService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,8 +27,16 @@ import org.springframework.web.bind.annotation.*;
     name = "Organization Members",
     description =
         """
-        APIs for managing organization memberships.
-        Organization members represent users who belong to an organization.
+        Manage organization-level memberships.
+
+        OrganizationMember defines a user's relationship with an organization.
+        Each member has an organization role and membership status.
+
+        Organization roles:
+        - OWNER: Organization ownership and administration.
+        - ADMIN: Organization administration.
+        - MEMBER: Standard organization membership.
+
         Business-specific access is managed separately through BusinessMember.
         """)
 public class OrganizationMemberController {
@@ -36,12 +45,16 @@ public class OrganizationMemberController {
 
   @PostMapping
   @Operation(
-      summary = "Add a user to an organization",
+      summary = "Add a member to an organization",
       description =
           """
-          Adds an existing active application user to the specified organization.
-          A user can belong to multiple organizations, but only one membership
-          per user is allowed within a particular organization.
+          Adds an existing active application user to an organization.
+
+          A user can belong to multiple organizations, but duplicate
+          memberships within the same organization are not allowed.
+
+          The assigned organization role determines organization-level
+          responsibilities. Business access is assigned separately.
           """)
   @ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -65,22 +78,33 @@ public class OrganizationMemberController {
                 schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
         responseCode = "409",
-        description = "User is already a member of the organization",
-        content =
-            @Content(
-                schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
-        responseCode = "500",
-        description = "Unexpected server error",
+        description = "User is already a member of this organization",
         content =
             @Content(
                 schema = @Schema(implementation = org.springframework.http.ProblemDetail.class)))
   })
   public ResponseEntity<ApiResponse<OrganizationMemberResponse>> addMember(
-      @Parameter(description = "Unique organization ID", example = "1", required = true)
+      @Parameter(description = "Unique organization identifier", example = "1", required = true)
           @PathVariable
           Long organizationId,
-      @Valid @RequestBody CreateOrganizationMemberRequest request) {
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              description = "Existing application user and organization role to assign",
+              required = true,
+              content =
+                  @Content(
+                      schema = @Schema(implementation = CreateOrganizationMemberRequest.class),
+                      examples =
+                          @ExampleObject(
+                              value =
+                                  """
+                                  {
+                                    "userId": 69,
+                                    "role": "ADMIN"
+                                  }
+                                  """)))
+          @Valid
+          @RequestBody
+          CreateOrganizationMemberRequest request) {
 
     OrganizationMemberResponse response = memberService.addMember(organizationId, request);
 
@@ -94,8 +118,12 @@ public class OrganizationMemberController {
       description =
           """
           Retrieves all memberships belonging to the specified organization.
-          The response includes each member's user ID, organization role,
-          membership status, and membership timestamps.
+
+          Each membership contains the organization member identifier,
+          user information, assigned organization role, membership status
+          and relevant timestamps.
+
+          Use this endpoint to demonstrate organization team management.
           """)
   @ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -106,16 +134,10 @@ public class OrganizationMemberController {
         description = "Organization not found",
         content =
             @Content(
-                schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
-        responseCode = "500",
-        description = "Unexpected server error",
-        content =
-            @Content(
                 schema = @Schema(implementation = org.springframework.http.ProblemDetail.class)))
   })
   public ResponseEntity<ApiResponse<List<OrganizationMemberResponse>>> getMembers(
-      @Parameter(description = "Unique organization ID", example = "1", required = true)
+      @Parameter(description = "Unique organization identifier", example = "1", required = true)
           @PathVariable
           Long organizationId) {
 
@@ -130,8 +152,10 @@ public class OrganizationMemberController {
       summary = "Get organization member by ID",
       description =
           """
-          Retrieves a specific organization membership.
-          The member ID must belong to the organization specified in the path.
+          Retrieves an individual organization membership.
+
+          The membership ID must belong to the organization specified
+          in the request path.
           """)
   @ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -142,19 +166,16 @@ public class OrganizationMemberController {
         description = "Organization or organization member not found",
         content =
             @Content(
-                schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
-        responseCode = "500",
-        description = "Unexpected server error",
-        content =
-            @Content(
                 schema = @Schema(implementation = org.springframework.http.ProblemDetail.class)))
   })
   public ResponseEntity<ApiResponse<OrganizationMemberResponse>> getMember(
-      @Parameter(description = "Unique organization ID", example = "1", required = true)
+      @Parameter(description = "Unique organization identifier", example = "1", required = true)
           @PathVariable
           Long organizationId,
-      @Parameter(description = "Unique organization membership ID", example = "10", required = true)
+      @Parameter(
+              description = "Unique organization membership identifier",
+              example = "10",
+              required = true)
           @PathVariable
           Long memberId) {
 
@@ -170,8 +191,21 @@ public class OrganizationMemberController {
       description =
           """
           Updates an organization member's role and membership status.
-          The last active organization owner cannot be demoted or suspended.
-          Business-specific permissions are managed independently.
+
+          Supported roles:
+          - OWNER
+          - ADMIN
+          - MEMBER
+
+          Supported membership statuses:
+          - ACTIVE
+          - INVITED
+          - SUSPENDED
+
+          Business-specific permissions remain independently managed.
+
+          Business rule: The last active organization OWNER cannot
+          be demoted or suspended.
           """)
   @ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -179,7 +213,7 @@ public class OrganizationMemberController {
         description = "Organization member updated successfully"),
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
         responseCode = "400",
-        description = "Invalid request or attempt to remove the last active owner",
+        description = "Invalid request or last active owner protection triggered",
         content =
             @Content(
                 schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
@@ -188,22 +222,36 @@ public class OrganizationMemberController {
         description = "Organization or organization member not found",
         content =
             @Content(
-                schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
-        responseCode = "500",
-        description = "Unexpected server error",
-        content =
-            @Content(
                 schema = @Schema(implementation = org.springframework.http.ProblemDetail.class)))
   })
   public ResponseEntity<ApiResponse<OrganizationMemberResponse>> updateMember(
-      @Parameter(description = "Unique organization ID", example = "1", required = true)
+      @Parameter(description = "Unique organization identifier", example = "1", required = true)
           @PathVariable
           Long organizationId,
-      @Parameter(description = "Unique organization membership ID", example = "10", required = true)
+      @Parameter(
+              description = "Unique organization membership identifier",
+              example = "10",
+              required = true)
           @PathVariable
           Long memberId,
-      @Valid @RequestBody UpdateOrganizationMemberRequest request) {
+      @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              description = "Updated organization role and membership status",
+              required = true,
+              content =
+                  @Content(
+                      schema = @Schema(implementation = UpdateOrganizationMemberRequest.class),
+                      examples =
+                          @ExampleObject(
+                              value =
+                                  """
+                                  {
+                                    "role": "ADMIN",
+                                    "membershipStatus": "ACTIVE"
+                                  }
+                                  """)))
+          @Valid
+          @RequestBody
+          UpdateOrganizationMemberRequest request) {
 
     OrganizationMemberResponse response =
         memberService.updateMember(organizationId, memberId, request);
@@ -217,9 +265,15 @@ public class OrganizationMemberController {
       summary = "Remove organization member",
       description =
           """
-          Permanently removes the organization membership and revokes all
-          business assignments associated with that membership.
-          The last active organization owner cannot be removed.
+          Permanently removes an organization membership.
+
+          Removing the membership also revokes business assignments
+          associated with that organization membership.
+
+          The application user account itself is not deleted.
+
+          Business rule: The last active organization OWNER cannot
+          be removed.
           """)
   @ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -227,7 +281,7 @@ public class OrganizationMemberController {
         description = "Organization member removed successfully"),
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
         responseCode = "400",
-        description = "Attempt to remove the last active organization owner",
+        description = "Last active organization owner cannot be removed",
         content =
             @Content(
                 schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
@@ -236,19 +290,16 @@ public class OrganizationMemberController {
         description = "Organization or organization member not found",
         content =
             @Content(
-                schema = @Schema(implementation = org.springframework.http.ProblemDetail.class))),
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
-        responseCode = "500",
-        description = "Unexpected server error",
-        content =
-            @Content(
                 schema = @Schema(implementation = org.springframework.http.ProblemDetail.class)))
   })
   public ResponseEntity<ApiResponse<Void>> removeMember(
-      @Parameter(description = "Unique organization ID", example = "1", required = true)
+      @Parameter(description = "Unique organization identifier", example = "1", required = true)
           @PathVariable
           Long organizationId,
-      @Parameter(description = "Unique organization membership ID", example = "10", required = true)
+      @Parameter(
+              description = "Unique organization membership identifier",
+              example = "10",
+              required = true)
           @PathVariable
           Long memberId) {
 

@@ -1,6 +1,7 @@
 package com.jkservice.business.repository;
 
 import com.jkservice.business.entity.BusinessMemberEntity;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,4 +16,7 @@ public interface BusinessMemberRepository extends JpaRepository<BusinessMemberEn
 
   boolean existsByOrganizationIdAndBusinessIdAndOrganizationMemberId(
       Long organizationId, Long businessId, Long organizationMemberId);
+
+  List<BusinessMemberEntity> findAllByOrganizationMemberIdInAndMembershipStatus(
+      Collection<Long> organizationMemberIds, String membershipStatus);
 }

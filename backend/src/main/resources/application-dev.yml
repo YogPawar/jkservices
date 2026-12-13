@@ -12,3 +12,6 @@ spring:
 logging:
   level:
     com.jkservice: DEBUG
+    logging:
+      level:
+        org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor: WARN

@@ -1,4 +1,4 @@
-package com.jkservice.business.service.impl;
+package com.jkservice.business.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,7 +14,6 @@ import com.jkservice.business.entity.BusinessEntity;
 import com.jkservice.business.enums.BusinessType;
 import com.jkservice.business.mapper.BusinessMapper;
 import com.jkservice.business.repository.BusinessRepository;
-import com.jkservice.business.service.BusinessService;
 import com.jkservice.logging.audit.entity.AuditLogEntity;
 import com.jkservice.logging.audit.repository.AuditLogRepository;
 import com.jkservice.logging.audit.service.AuditLogService;
@@ -31,6 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -68,6 +68,8 @@ class BusinessServiceIntegrationTest {
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @MockitoSpyBean private AuditLogRepository auditLogRepository;
+
+  @MockitoBean private BusinessAccessService businessAccessService;
 
   @DynamicPropertySource
   static void configureDatasource(DynamicPropertyRegistry registry) {

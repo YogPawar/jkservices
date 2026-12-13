@@ -1,3 +1,4 @@
+
 spring:
   application:
     name: jkservice-api
@@ -26,9 +27,19 @@ management:
 
 logging:
   level:
-    root: INFO
+    root: DEBUG
+    com.jkservice: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.security: DEBUG
   file:
-    name: logs/jkservice.log
+    name: "${user.dir}/logs/jkservice.log"
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [corr=%X{correlationId:-}] %logger{36} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [corr=%X{correlationId:-}] %logger{36} - %msg%n"
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:}
+    access-token-expiration-ms: ${JWT_ACCESS_TOKEN_EXPIRATION_MS:900000}
+  auth:
+    refresh-cookie-secure: false

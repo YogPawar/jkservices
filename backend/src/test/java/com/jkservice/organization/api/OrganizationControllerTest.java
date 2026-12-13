@@ -1,13 +1,16 @@
-package com.jkservice.organization.controller;
+package com.jkservice.organization.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.jkservice.authentication.security.JwtAuthenticationFilter;
+import com.jkservice.config.TestSecurityConfig;
 import com.jkservice.organization.dto.request.CreateOrganizationRequest;
 import com.jkservice.organization.dto.request.UpdateOrganizationRequest;
 import com.jkservice.organization.dto.response.OrganizationResponse;
+import com.jkservice.organization.service.OrganizationMemberService;
 import com.jkservice.organization.service.OrganizationService;
 import java.time.Instant;
 import java.util.List;
@@ -16,11 +19,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(OrganizationController.class)
+@WebMvcTest(
+    controllers = OrganizationController.class,
+    excludeFilters =
+        @ComponentScan.Filter(
+            type = FilterType.ASSIGNABLE_TYPE,
+            classes = JwtAuthenticationFilter.class))
+@Import(TestSecurityConfig.class)
 @AutoConfigureMockMvc(addFilters = false)
 class OrganizationControllerTest {
 
@@ -29,6 +41,8 @@ class OrganizationControllerTest {
   @Autowired private MockMvc mockMvc;
 
   @MockitoBean private OrganizationService organizationService;
+
+  @MockitoBean private OrganizationMemberService organizationMemberService;
 
   private OrganizationResponse organizationResponse;
 
@@ -49,7 +63,7 @@ class OrganizationControllerTest {
           "organizationName": "JK Services",
           "fullName": "Yogesh Pawar",
           "email": "yogesh@example.com",
-          "password": "password123"
+          "password": "password1234"
         }
         """;
 

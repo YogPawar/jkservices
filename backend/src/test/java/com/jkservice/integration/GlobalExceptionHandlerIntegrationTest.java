@@ -6,16 +6,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jkservice.authentication.security.JwtAuthenticationFilter;
 import com.jkservice.common.exception.GlobalExceptionHandler;
+import com.jkservice.config.TestSecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(controllers = TestController.class)
-@Import(GlobalExceptionHandler.class)
+@WebMvcTest(
+    controllers = TestController.class,
+    excludeFilters =
+        @ComponentScan.Filter(
+            type = FilterType.ASSIGNABLE_TYPE,
+            classes = JwtAuthenticationFilter.class))
+@Import({GlobalExceptionHandler.class, TestSecurityConfig.class})
 class GlobalExceptionHandlerIntegrationTest {
 
   @Autowired private MockMvc mockMvc;

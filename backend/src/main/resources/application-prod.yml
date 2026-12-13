@@ -31,3 +31,7 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+app:
+  auth:
+    refresh-cookie-secure: true

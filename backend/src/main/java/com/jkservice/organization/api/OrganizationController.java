@@ -1,4 +1,4 @@
-package com.jkservice.organization.controller;
+package com.jkservice.organization.api;
 
 import com.jkservice.common.response.ApiResponse;
 import com.jkservice.organization.dto.request.CreateOrganizationRequest;

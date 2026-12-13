@@ -21,6 +21,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -214,5 +215,15 @@ public class GlobalExceptionHandler {
     problemDetail.setProperty("errorCode", errorCode.name());
 
     return ResponseEntity.status(httpStatus).body(problemDetail);
+  }
+
+  @ExceptionHandler(ResponseStatusException.class)
+  public ResponseEntity<ProblemDetail> handleResponseStatusException(
+      ResponseStatusException ex, HttpServletRequest request) {
+
+    ProblemDetail problemDetail = ex.getBody();
+    problemDetail.setInstance(URI.create(request.getRequestURI()));
+
+    return ResponseEntity.status(ex.getStatusCode()).body(problemDetail);
   }
 }

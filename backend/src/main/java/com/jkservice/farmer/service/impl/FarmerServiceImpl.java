@@ -2,6 +2,7 @@ package com.jkservice.farmer.service.impl;
 
 import com.jkservice.business.entity.BusinessEntity;
 import com.jkservice.business.repository.BusinessRepository;
+import com.jkservice.business.service.BusinessAccessService;
 import com.jkservice.common.exception.BusinessException;
 import com.jkservice.common.exception.ResourceNotFoundException;
 import com.jkservice.customer.entity.CustomerEntity;
@@ -33,9 +34,11 @@ public class FarmerServiceImpl implements FarmerService {
   private final FarmerMapper farmerMapper;
   private final CustomerCodeGenerator customerCodeGenerator;
   private final FarmerCodeGenerator farmerCodeGenerator;
+  private final BusinessAccessService businessAccessService;
 
   @Override
   public FarmerResponse createFarmer(Long businessId, CreateFarmerRequest request) {
+    businessAccessService.requireBusinessWriteAccess(businessId);
     getActiveFarmingBusiness(businessId);
 
     String customerCode = customerCodeGenerator.generate();
@@ -56,6 +59,7 @@ public class FarmerServiceImpl implements FarmerService {
   @Override
   @Transactional(readOnly = true)
   public List<FarmerResponse> getFarmers(Long businessId) {
+    businessAccessService.requireBusinessReadAccess(businessId);
     getFarmingBusiness(businessId);
 
     return farmerRepository.findAllByBusinessId(businessId).stream()
@@ -69,6 +73,8 @@ public class FarmerServiceImpl implements FarmerService {
   @Override
   @Transactional(readOnly = true)
   public FarmerResponse getFarmer(Long businessId, Long farmerId) {
+    businessAccessService.requireBusinessReadAccess(businessId);
+
     FarmerEntity farmer = getFarmerEntity(businessId, farmerId);
     CustomerEntity customer = getCustomer(businessId, farmer.getCustomerId());
 
@@ -78,6 +84,7 @@ public class FarmerServiceImpl implements FarmerService {
   @Override
   public FarmerResponse updateFarmer(Long businessId, Long farmerId, UpdateFarmerRequest request) {
 
+    businessAccessService.requireBusinessWriteAccess(businessId);
     getActiveFarmingBusiness(businessId);
 
     FarmerEntity farmer = getFarmerEntity(businessId, farmerId);
@@ -91,6 +98,7 @@ public class FarmerServiceImpl implements FarmerService {
 
   @Override
   public void deactivateFarmer(Long businessId, Long farmerId) {
+    businessAccessService.requireBusinessWriteAccess(businessId);
     getActiveFarmingBusiness(businessId);
 
     FarmerEntity farmer = getFarmerEntity(businessId, farmerId);
@@ -114,19 +122,19 @@ public class FarmerServiceImpl implements FarmerService {
     return business;
   }
 
-    private BusinessEntity getActiveFarmingBusiness(Long businessId) {
-      BusinessEntity business =
-          businessRepository
-              .findByIdAndActiveTrue(businessId)
-              .orElseThrow(() ->
-                  new ResourceNotFoundException("Active business not found with ID: " + businessId));
+  private BusinessEntity getActiveFarmingBusiness(Long businessId) {
+    BusinessEntity business =
+        businessRepository
+            .findByIdAndActiveTrue(businessId)
+            .orElseThrow(() ->
+                new ResourceNotFoundException("Active business not found with ID: " + businessId));
 
-      if (!FARMING_SERVICES.equals(business.getBusinessType())) {
-        throw new BusinessException("Farmer operations are only supported for farming businesses");
-      }
-
-      return business;
+    if (!FARMING_SERVICES.equals(business.getBusinessType())) {
+      throw new BusinessException("Farmer operations are only supported for farming businesses");
     }
+
+    return business;
+  }
 
   private FarmerEntity getFarmerEntity(Long businessId, Long farmerId) {
     return farmerRepository

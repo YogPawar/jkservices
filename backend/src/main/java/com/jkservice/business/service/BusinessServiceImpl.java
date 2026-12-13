@@ -1,4 +1,4 @@
-package com.jkservice.business.service.impl;
+package com.jkservice.business.service;
 
 import com.jkservice.business.dto.request.CreateBusinessRequest;
 import com.jkservice.business.dto.request.UpdateBusinessRequest;
@@ -6,7 +6,6 @@ import com.jkservice.business.dto.response.BusinessResponse;
 import com.jkservice.business.entity.BusinessEntity;
 import com.jkservice.business.mapper.BusinessMapper;
 import com.jkservice.business.repository.BusinessRepository;
-import com.jkservice.business.service.BusinessService;
 import com.jkservice.common.exception.DuplicateResourceException;
 import com.jkservice.common.exception.ResourceNotFoundException;
 import com.jkservice.logging.audit.service.AuditLogService;
@@ -27,9 +26,11 @@ public class BusinessServiceImpl implements BusinessService {
   private final BusinessMapper businessMapper;
   private final AuditLogService auditLogService;
 
+  private final BusinessAccessService businessAccessService;
+
   @Override
   public BusinessResponse createBusiness(Long organizationId, CreateBusinessRequest request) {
-
+    businessAccessService.requireOrganizationAdmin(organizationId);
     String businessCode = normalizeBusinessCode(request.businessCode());
 
     if (businessRepository.existsByOrganizationIdAndBusinessCode(organizationId, businessCode)) {
@@ -60,8 +61,14 @@ public class BusinessServiceImpl implements BusinessService {
   @Override
   @Transactional(readOnly = true)
   public List<BusinessResponse> getBusinesses(Long organizationId) {
+    var accessibleBusinessIds = businessAccessService.getAccessibleBusinessIds(organizationId);
+
+    if (accessibleBusinessIds.isEmpty()) {
+      return List.of();
+    }
 
     return businessRepository.findAllByOrganizationId(organizationId).stream()
+        .filter(business -> accessibleBusinessIds.contains(business.getId()))
         .map(businessMapper::toResponse)
         .toList();
   }
@@ -69,7 +76,7 @@ public class BusinessServiceImpl implements BusinessService {
   @Override
   @Transactional(readOnly = true)
   public BusinessResponse getBusiness(Long organizationId, Long businessId) {
-
+    businessAccessService.requireBusinessReadAccess(organizationId, businessId);
     BusinessEntity business = findBusiness(organizationId, businessId);
 
     return businessMapper.toResponse(business);
@@ -78,7 +85,7 @@ public class BusinessServiceImpl implements BusinessService {
   @Override
   public BusinessResponse updateBusiness(
       Long organizationId, Long businessId, UpdateBusinessRequest request) {
-
+    businessAccessService.requireBusinessAdminAccess(organizationId, businessId);
     BusinessEntity business =
         businessRepository
             .findByIdAndOrganizationIdAndActiveTrue(businessId, organizationId)
@@ -115,7 +122,7 @@ public class BusinessServiceImpl implements BusinessService {
 
   @Override
   public void deactivateBusiness(Long organizationId, Long businessId) {
-
+    businessAccessService.requireOrganizationAdmin(organizationId);
     BusinessEntity business = findBusiness(organizationId, businessId);
 
     if (!business.isActive()) {

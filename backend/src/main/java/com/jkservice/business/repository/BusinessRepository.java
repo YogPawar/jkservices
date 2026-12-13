@@ -1,6 +1,7 @@
 package com.jkservice.business.repository;
 
 import com.jkservice.business.entity.BusinessEntity;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,4 +21,6 @@ public interface BusinessRepository extends JpaRepository<BusinessEntity, Long> 
 
   boolean existsByOrganizationIdAndBusinessCodeAndIdNot(
       Long organizationId, String businessCode, Long businessId);
+
+  List<BusinessEntity> findAllByOrganizationIdInAndActiveTrue(Collection<Long> organizationIds);
 }

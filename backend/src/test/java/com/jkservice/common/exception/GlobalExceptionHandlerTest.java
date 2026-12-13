@@ -9,6 +9,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
 import java.lang.reflect.Method;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +27,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 public class GlobalExceptionHandlerTest {
@@ -492,5 +494,30 @@ public class GlobalExceptionHandlerTest {
 
   private void dummyMethod(Long id) {
     // Used only to create MethodParameter for testing
+  }
+
+  @Test
+  void handleResponseStatusException_shouldReturnOriginalStatusAndProblemDetail() {
+
+    // Arrange
+    ResponseStatusException exception =
+        new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token is invalid or expired");
+
+    when(request.getRequestURI()).thenReturn("/api/v1/auth/refresh");
+
+    // Act
+    ResponseEntity<ProblemDetail> response =
+        exceptionHandler.handleResponseStatusException(exception, request);
+
+    // Assert
+    assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+
+    ProblemDetail problemDetail = response.getBody();
+
+    assertNotNull(problemDetail);
+    assertEquals(401, problemDetail.getStatus());
+    assertEquals("Refresh token is invalid or expired", problemDetail.getDetail());
+
+    assertEquals(URI.create("/api/v1/auth/refresh"), problemDetail.getInstance());
   }
 }

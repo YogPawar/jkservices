@@ -62,6 +62,42 @@ CREATE TABLE app_users
 
 
 -- ============================================================
+-- 3. REFRESH TOKENS
+-- Stores hashed refresh tokens for session management.
+-- ============================================================
+
+CREATE TABLE refresh_tokens
+(
+    id                     BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id                BIGINT UNSIGNED NOT NULL,
+
+    token_hash             CHAR(64)  NOT NULL,
+    token_family_id        CHAR(36)  NOT NULL,
+
+    created_at             TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at             DATETIME(6) NOT NULL,
+    last_used_at           DATETIME(6) NULL,
+    revoked_at             DATETIME(6) NULL,
+
+    replaced_by_token_hash CHAR(64) NULL,
+
+    PRIMARY KEY (id),
+
+    UNIQUE KEY uk_refresh_tokens_hash (token_hash),
+
+    KEY                    idx_refresh_tokens_user (user_id),
+    KEY                    idx_refresh_tokens_family (token_family_id),
+    KEY                    idx_refresh_tokens_expiry (expires_at),
+
+    CONSTRAINT fk_refresh_tokens_user
+        FOREIGN KEY (user_id)
+            REFERENCES app_users (id)
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_0900_ai_ci;
+
+-- ============================================================
 -- 3. ORGANIZATION MEMBERS
 -- Connects global users to organizations.
 -- ============================================================

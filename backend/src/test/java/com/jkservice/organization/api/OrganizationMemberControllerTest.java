@@ -1,4 +1,4 @@
-package com.jkservice.organization.controller;
+package com.jkservice.organization.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jkservice.authentication.security.JwtAuthenticationFilter;
+import com.jkservice.config.TestSecurityConfig;
 import com.jkservice.organization.dto.request.CreateOrganizationMemberRequest;
 import com.jkservice.organization.dto.request.UpdateOrganizationMemberRequest;
 import com.jkservice.organization.dto.response.OrganizationMemberResponse;
@@ -24,11 +26,20 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(OrganizationMemberController.class)
+@WebMvcTest(
+    controllers = OrganizationMemberController.class,
+    excludeFilters =
+        @ComponentScan.Filter(
+            type = FilterType.ASSIGNABLE_TYPE,
+            classes = JwtAuthenticationFilter.class))
+@Import({TestSecurityConfig.class})
 class OrganizationMemberControllerTest {
 
   private static final Long ORGANIZATION_ID = 1L;

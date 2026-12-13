@@ -1,4 +1,4 @@
-package com.jkservice.business.service.impl;
+package com.jkservice.business.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
