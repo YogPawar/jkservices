@@ -19,8 +19,7 @@ import lombok.Setter;
       @UniqueConstraint(
           name = "uk_work_types_id_business",
           columnNames = {"id", "business_id"})
-    },
-    indexes = {@Index(name = "idx_work_types_business_active", columnList = "business_id, active")})
+    })
 public class WorkTypeEntity {
 
   @Id

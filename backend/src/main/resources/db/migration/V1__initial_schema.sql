@@ -449,30 +449,22 @@ CREATE TABLE work_types
 
 CREATE TABLE work_entries
 (
-    id                   BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    business_id          BIGINT UNSIGNED NOT NULL,
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    business_id BIGINT UNSIGNED NOT NULL,
 
-    farmer_id            BIGINT UNSIGNED NOT NULL,
-    customer_id          BIGINT UNSIGNED NOT NULL,
-    work_type_id         BIGINT UNSIGNED NULL,
+    farmer_id   BIGINT UNSIGNED NOT NULL,
+    customer_id BIGINT UNSIGNED NOT NULL,
 
-    work_date            DATE           NOT NULL,
-    location             VARCHAR(255) NULL,
-    quantity_description VARCHAR(255) NULL,
+    work_date   DATE      NOT NULL,
+    location    VARCHAR(255) NULL,
+    notes       TEXT NULL,
 
-    total_amount         DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+    created_by  BIGINT UNSIGNED NOT NULL,
 
-    notes                TEXT NULL,
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
-    billing_status       VARCHAR(20)    NOT NULL DEFAULT 'UNBILLED',
-    verification_status  VARCHAR(20)    NOT NULL DEFAULT 'PENDING',
-
-    created_by           BIGINT UNSIGNED NOT NULL,
-
-    created_at           TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at           TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-
-    version              BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    version     BIGINT UNSIGNED NOT NULL DEFAULT 0,
 
     PRIMARY KEY (id),
 
@@ -482,41 +474,28 @@ CREATE TABLE work_entries
         customer_id
         ),
 
-    KEY                  idx_work_entries_business_date (
-        business_id,
-        work_date
-    ),
-
-    KEY                  idx_work_entries_farmer_date (
-        farmer_id,
-        work_date
-    ),
-
-    KEY                  idx_work_entries_farmer_business_customer (
-        farmer_id,
-        business_id,
-        customer_id
-    ),
-
-    KEY                  idx_work_entries_billing (
-        business_id,
-        billing_status,
-        work_date
-    ),
-
-    KEY                  idx_work_entries_verification (
-        business_id,
-        verification_status
-    ),
-
-    KEY                  idx_work_entries_work_type (
-        work_type_id,
+    UNIQUE KEY uk_work_entry_id_business (
+        id,
         business_id
+        ),
+
+    KEY         idx_work_entries_business_date (
+        business_id,
+        work_date
     ),
 
-    KEY                  idx_work_entries_creator (
-        created_by
+    KEY         idx_work_entries_farmer_date (
+        farmer_id,
+        work_date
     ),
+
+    KEY         idx_work_entries_farmer_business_date (
+        farmer_id,
+        business_id,
+        work_date
+    ),
+
+    KEY         idx_work_entries_creator (created_by),
 
     CONSTRAINT fk_work_entries_business
         FOREIGN KEY (business_id)
@@ -526,33 +505,106 @@ CREATE TABLE work_entries
         FOREIGN KEY (farmer_id, business_id, customer_id)
             REFERENCES farmers (id, business_id, customer_id),
 
-    CONSTRAINT fk_work_entries_work_type
+    CONSTRAINT fk_work_entries_creator
+        FOREIGN KEY (created_by)
+            REFERENCES app_users (id)
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE work_subtypes
+(
+    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    business_id  BIGINT UNSIGNED NOT NULL,
+    work_type_id BIGINT UNSIGNED NOT NULL,
+
+    name         VARCHAR(100) NOT NULL,
+    active       BOOLEAN      NOT NULL DEFAULT TRUE,
+
+    created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+
+    UNIQUE KEY uk_work_subtype_name (
+        business_id,
+        work_type_id,
+        name
+        ),
+
+    UNIQUE KEY uk_work_subtype_id_business_type (
+        id,
+        business_id,
+        work_type_id
+        ),
+
+    KEY          idx_work_subtypes_type_active (
+        business_id,
+        work_type_id,
+        active
+    ),
+
+    CONSTRAINT fk_work_subtypes_type
+        FOREIGN KEY (work_type_id, business_id)
+            REFERENCES work_types (id, business_id)
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE work_entry_items
+(
+    id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+
+    work_entry_id   BIGINT UNSIGNED NOT NULL,
+    business_id     BIGINT UNSIGNED NOT NULL,
+
+    line_number     SMALLINT UNSIGNED NOT NULL,
+
+    work_type_id    BIGINT UNSIGNED NOT NULL,
+    work_subtype_id BIGINT UNSIGNED NOT NULL,
+
+    total_work      DECIMAL(14, 3) NOT NULL,
+    amount          DECIMAL(14, 2) NOT NULL,
+
+    created_at      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+
+    UNIQUE KEY uk_work_entry_item_line (
+        work_entry_id,
+        line_number
+        ),
+
+    KEY             idx_work_entry_items_entry (
+        work_entry_id,
+        business_id
+    ),
+
+    KEY             idx_work_entry_items_type (
+        business_id,
+        work_type_id,
+        work_subtype_id
+    ),
+
+    CONSTRAINT fk_work_entry_items_entry
+        FOREIGN KEY (work_entry_id, business_id)
+            REFERENCES work_entries (id, business_id),
+
+    CONSTRAINT fk_work_entry_items_type
         FOREIGN KEY (work_type_id, business_id)
             REFERENCES work_types (id, business_id),
 
-    CONSTRAINT fk_work_entries_creator
-        FOREIGN KEY (created_by)
-            REFERENCES app_users (id),
+    CONSTRAINT fk_work_entry_items_subtype
+        FOREIGN KEY (work_subtype_id, business_id, work_type_id)
+            REFERENCES work_subtypes (id, business_id, work_type_id),
 
-    CONSTRAINT chk_work_entries_amount
-        CHECK (total_amount >= 0),
+    CONSTRAINT chk_work_entry_items_quantity
+        CHECK (total_work > 0),
 
-    CONSTRAINT chk_work_entries_billing
-        CHECK (
-            billing_status IN (
-                               'UNBILLED',
-                               'BILLED'
-                )
-            ),
-
-    CONSTRAINT chk_work_entries_verification
-        CHECK (
-            verification_status IN (
-                                    'PENDING',
-                                    'VERIFIED',
-                                    'REJECTED'
-                )
-            )
+    CONSTRAINT chk_work_entry_items_amount
+        CHECK (amount >= 0)
 
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
@@ -1139,8 +1191,6 @@ CREATE TABLE audit_logs
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci;
-
-
 
 -- ============================================================
 -- END OF JKServices V1 INITIAL SCHEMA

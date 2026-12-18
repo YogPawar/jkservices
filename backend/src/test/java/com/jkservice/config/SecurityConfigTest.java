@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jkservice.authentication.controller.AuthenticationController;
 import com.jkservice.authentication.controller.SessionController;
+import com.jkservice.authentication.dto.request.LoginRequest;
+import com.jkservice.authentication.dto.response.LoginResponse;
 import com.jkservice.authentication.security.JwtAuthenticationFilter;
 import com.jkservice.authentication.security.JwtProperties;
 import com.jkservice.authentication.service.AuthenticationService;
@@ -50,6 +52,12 @@ class SecurityConfigTest {
   @Test
   void login_withoutAuthentication_shouldReachController() throws Exception {
 
+    LoginResponse loginResponse =
+        new LoginResponse(1L, "Test User", EMAIL, "test-access-token", "Bearer", 900L);
+
+    when(authenticationService.login(any(LoginRequest.class)))
+        .thenReturn(new AuthenticationService.LoginResult(loginResponse, "test-refresh-token"));
+
     mockMvc
         .perform(
             post("/api/v1/auth/login")
@@ -61,7 +69,9 @@ class SecurityConfigTest {
                       "password": "Password123!"
                     }
                     """))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(header().exists("Set-Cookie"))
+        .andExpect(jsonPath("$.accessToken").value("test-access-token"));
   }
 
   @Test
@@ -101,20 +111,15 @@ class SecurityConfigTest {
   void currentUser_withValidToken_shouldBeAuthenticated() throws Exception {
 
     UserDetails userDetails =
-            User.withUsername(EMAIL)
-                    .password("encoded-password")
-                    .authorities("ROLE_USER")
-                    .build();
+        User.withUsername(EMAIL).password("encoded-password").authorities("ROLE_USER").build();
 
     when(jwtService.extractUsername(VALID_TOKEN)).thenReturn(EMAIL);
     when(customUserDetailsService.loadUserByUsername(EMAIL)).thenReturn(userDetails);
     when(jwtService.isTokenValid(VALID_TOKEN, EMAIL)).thenReturn(true);
 
     mockMvc
-            .perform(
-                    get("/api/v1/auth/me")
-                            .header("Authorization", "Bearer " + VALID_TOKEN))
-            .andExpect(status().isOk());
+        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + VALID_TOKEN))
+        .andExpect(status().isOk());
 
     verify(jwtService).extractUsername(VALID_TOKEN);
     verify(customUserDetailsService).loadUserByUsername(EMAIL);
@@ -125,12 +130,10 @@ class SecurityConfigTest {
   void currentUser_withInvalidToken_shouldBeUnauthorized() throws Exception {
 
     when(jwtService.extractUsername("invalid-token"))
-            .thenThrow(new IllegalArgumentException("Invalid token"));
+        .thenThrow(new IllegalArgumentException("Invalid token"));
 
     mockMvc
-            .perform(
-                    get("/api/v1/auth/me")
-                            .header("Authorization", "Bearer invalid-token"))
-            .andExpect(status().isUnauthorized());
+        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer invalid-token"))
+        .andExpect(status().isUnauthorized());
   }
 }

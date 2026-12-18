@@ -25,8 +25,9 @@ public class AuthenticationService {
   private final JwtService jwtService;
   private final JwtProperties jwtProperties;
   private final EffectiveAccessService effectiveAccessService;
+  private final RefreshTokenService refreshTokenService;
 
-  public LoginResponse login(LoginRequest request) {
+  public LoginResult login(LoginRequest request) {
 
     String email = request.email().trim().toLowerCase(Locale.ROOT);
 
@@ -46,13 +47,18 @@ public class AuthenticationService {
 
     String accessToken = jwtService.generateAccessToken(user.getEmail());
 
-    return new LoginResponse(
-        user.getId(),
-        user.getFullName(),
-        user.getEmail(),
-        accessToken,
-        "Bearer",
-        jwtProperties.getAccessTokenExpirationMs() / 1000);
+    String refreshToken = refreshTokenService.createRefreshToken(user.getId());
+
+    LoginResponse response =
+        new LoginResponse(
+            user.getId(),
+            user.getFullName(),
+            user.getEmail(),
+            accessToken,
+            "Bearer",
+            jwtProperties.getAccessTokenExpirationMs() / 1000);
+
+    return new LoginResult(response, refreshToken);
   }
 
   @Transactional(readOnly = true)
@@ -72,4 +78,6 @@ public class AuthenticationService {
         user.getEmail(),
         effectiveAccessService.resolveAccess(user.getId()));
   }
+
+  public record LoginResult(LoginResponse response, String refreshToken) {}
 }
