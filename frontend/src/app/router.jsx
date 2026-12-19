@@ -37,11 +37,16 @@ import AddFarmerPage from "../features/farmers/pages/AddFarmerPage.jsx";
 import EditFarmerPage from "../features/farmers/pages/EditFarmerPage.jsx";
 import FarmerDetailsPage from "../features/farmers/pages/FarmerDetailsPage.jsx";
 
+// Work module
+import AddWorkEntryPage from "../features/work/pages/AddWorkEntryPage.jsx";
+import WorkEntryDetailsPage from "../features/work/pages/WorkEntryDetailsPage.jsx";
+
 // User Management module
 import UsersPage from "../features/users/pages/UsersPage.jsx";
 import CreateUserPage from "../features/users/pages/CreateUserPage.jsx";
 import EditUserPage from "../features/users/pages/EditUserPage.jsx";
 import UserDetailsPage from "../features/users/pages/UserDetailsPage.jsx";
+
 function ModulePlaceholder({ title }) {
   return <Typography variant="h5">{title} — implementation pending</Typography>;
 }
@@ -110,7 +115,6 @@ function LoginRoute() {
 }
 
 // Handles first-time organization registration.
-
 function SignupRoute() {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -136,7 +140,6 @@ function SignupRoute() {
         );
       }
 
-      // Store the intended destination before login changes authentication state.
       redirectPathRef.current = `/organizations/${result.organizationId}/businesses/new`;
 
       await login({
@@ -253,6 +256,16 @@ const router = createBrowserRouter([
             element: <EditFarmerPage />,
           },
 
+          // Work module
+          {
+            path: "farmers/:farmerId/work-entries/new",
+            element: <AddWorkEntryPage />,
+          },
+          {
+            path: "farmers/:farmerId/work-entries/:workEntryId",
+            element: <WorkEntryDetailsPage />,
+          },
+
           // User Management module
           {
             path: "users",
@@ -274,7 +287,7 @@ const router = createBrowserRouter([
           // Other modules
           {
             path: "daily-work",
-            element: <ModulePlaceholder title="Daily Work" />,
+            element: <AddWorkEntryPage />,
           },
           {
             path: "billing",

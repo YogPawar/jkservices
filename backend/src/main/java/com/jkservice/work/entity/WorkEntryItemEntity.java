@@ -1,3 +1,4 @@
+
 package com.jkservice.work.entity;
 
 import jakarta.persistence.*;
@@ -12,18 +13,20 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(
-    name = "work_entry_items",
-    uniqueConstraints = {
-      @UniqueConstraint(
-          name = "uk_work_entry_item_line",
-          columnNames = {"work_entry_id", "line_number"})
-    },
-    indexes = {
-      @Index(name = "idx_work_entry_items_entry", columnList = "work_entry_id, business_id"),
-      @Index(
-          name = "idx_work_entry_items_type",
-          columnList = "business_id, work_type_id, work_subtype_id")
-    })
+        name = "work_entry_items",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_work_entry_item_line",
+                        columnNames = {"work_entry_id", "line_number"})
+        },
+        indexes = {
+                @Index(
+                        name = "idx_work_entry_items_entry",
+                        columnList = "work_entry_id, business_id"),
+                @Index(
+                        name = "idx_work_entry_items_type",
+                        columnList = "business_id, work_type")
+        })
 public class WorkEntryItemEntity {
 
   @Id
@@ -40,11 +43,11 @@ public class WorkEntryItemEntity {
   @Column(name = "line_number", nullable = false, columnDefinition = "SMALLINT UNSIGNED")
   private Integer lineNumber;
 
-  @Column(name = "work_type_id", nullable = false)
-  private Long workTypeId;
+  @Column(name = "work_type", nullable = false, length = 100)
+  private String workType;
 
-  @Column(name = "work_subtype_id", nullable = false)
-  private Long workSubtypeId;
+  @Column(name = "work_subtype", length = 100)
+  private String workSubtype;
 
   @Column(name = "total_work", precision = 14, scale = 3, nullable = false)
   private BigDecimal totalWork;

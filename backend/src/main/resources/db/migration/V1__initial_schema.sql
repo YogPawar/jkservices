@@ -352,7 +352,6 @@ CREATE TABLE customers
 -- Farming-specific extension of customers.
 -- ============================================================
 
-
 CREATE TABLE farmers
 (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -367,13 +366,16 @@ CREATE TABLE farmers
 
     PRIMARY KEY (id),
 
-    UNIQUE KEY uk_farmer_customer (
-        customer_id
-        ),
+    UNIQUE KEY uk_farmer_customer (customer_id),
 
     UNIQUE KEY uk_farmer_code (
         business_id,
         farmer_code
+        ),
+
+    UNIQUE KEY uk_farmers_id_business (
+        id,
+        business_id
         ),
 
     UNIQUE KEY uk_farmer_id_business_customer (
@@ -399,47 +401,6 @@ CREATE TABLE farmers
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci;
 
-
-
--- ============================================================
--- 8. WORK TYPES
--- Farming Services domain only.
--- ============================================================
-
-CREATE TABLE work_types
-(
-    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    business_id BIGINT UNSIGNED NOT NULL,
-
-    name        VARCHAR(100) NOT NULL,
-    active      BOOLEAN      NOT NULL DEFAULT TRUE,
-
-    created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-
-    PRIMARY KEY (id),
-
-    UNIQUE KEY uk_work_type_name (
-        business_id,
-        name
-        ),
-
-    UNIQUE KEY uk_work_type_id_business (
-        id,
-        business_id
-        ),
-
-    KEY         idx_work_types_business_active (
-        business_id,
-        active
-    ),
-
-    CONSTRAINT fk_work_types_business
-        FOREIGN KEY (business_id)
-            REFERENCES businesses (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
-
 -- ============================================================
 -- 9. WORK ENTRIES
 -- Farming work performed for a farmer.
@@ -453,7 +414,6 @@ CREATE TABLE work_entries
     business_id BIGINT UNSIGNED NOT NULL,
 
     farmer_id   BIGINT UNSIGNED NOT NULL,
-    customer_id BIGINT UNSIGNED NOT NULL,
 
     work_date   DATE      NOT NULL,
     location    VARCHAR(255) NULL,
@@ -467,12 +427,6 @@ CREATE TABLE work_entries
     version     BIGINT UNSIGNED NOT NULL DEFAULT 0,
 
     PRIMARY KEY (id),
-
-    UNIQUE KEY uk_work_entry_id_business_customer (
-        id,
-        business_id,
-        customer_id
-        ),
 
     UNIQUE KEY uk_work_entry_id_business (
         id,
@@ -502,8 +456,8 @@ CREATE TABLE work_entries
             REFERENCES businesses (id),
 
     CONSTRAINT fk_work_entries_farmer
-        FOREIGN KEY (farmer_id, business_id, customer_id)
-            REFERENCES farmers (id, business_id, customer_id),
+        FOREIGN KEY (farmer_id, business_id)
+            REFERENCES farmers (id, business_id),
 
     CONSTRAINT fk_work_entries_creator
         FOREIGN KEY (created_by)
@@ -513,62 +467,24 @@ CREATE TABLE work_entries
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE work_subtypes
-(
-    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    business_id  BIGINT UNSIGNED NOT NULL,
-    work_type_id BIGINT UNSIGNED NOT NULL,
 
-    name         VARCHAR(100) NOT NULL,
-    active       BOOLEAN      NOT NULL DEFAULT TRUE,
-
-    created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-
-    PRIMARY KEY (id),
-
-    UNIQUE KEY uk_work_subtype_name (
-        business_id,
-        work_type_id,
-        name
-        ),
-
-    UNIQUE KEY uk_work_subtype_id_business_type (
-        id,
-        business_id,
-        work_type_id
-        ),
-
-    KEY          idx_work_subtypes_type_active (
-        business_id,
-        work_type_id,
-        active
-    ),
-
-    CONSTRAINT fk_work_subtypes_type
-        FOREIGN KEY (work_type_id, business_id)
-            REFERENCES work_types (id, business_id)
-
-) ENGINE=InnoDB
-  DEFAULT CHARSET=utf8mb4
-  COLLATE=utf8mb4_0900_ai_ci;
 CREATE TABLE work_entry_items
 (
-    id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 
-    work_entry_id   BIGINT UNSIGNED NOT NULL,
-    business_id     BIGINT UNSIGNED NOT NULL,
+    work_entry_id BIGINT UNSIGNED NOT NULL,
+    business_id   BIGINT UNSIGNED NOT NULL,
 
-    line_number     SMALLINT UNSIGNED NOT NULL,
+    line_number   SMALLINT UNSIGNED NOT NULL,
 
-    work_type_id    BIGINT UNSIGNED NOT NULL,
-    work_subtype_id BIGINT UNSIGNED NOT NULL,
+    work_type     VARCHAR(100)   NOT NULL,
+    work_subtype  VARCHAR(100) NULL,
 
-    total_work      DECIMAL(14, 3) NOT NULL,
-    amount          DECIMAL(14, 2) NOT NULL,
+    total_work    DECIMAL(14, 3) NOT NULL,
+    amount        DECIMAL(14, 2) NOT NULL,
 
-    created_at      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at    TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
 
@@ -577,28 +493,19 @@ CREATE TABLE work_entry_items
         line_number
         ),
 
-    KEY             idx_work_entry_items_entry (
+    KEY           idx_work_entry_items_entry (
         work_entry_id,
         business_id
     ),
 
-    KEY             idx_work_entry_items_type (
+    KEY           idx_work_entry_items_type (
         business_id,
-        work_type_id,
-        work_subtype_id
+        work_type
     ),
 
     CONSTRAINT fk_work_entry_items_entry
         FOREIGN KEY (work_entry_id, business_id)
             REFERENCES work_entries (id, business_id),
-
-    CONSTRAINT fk_work_entry_items_type
-        FOREIGN KEY (work_type_id, business_id)
-            REFERENCES work_types (id, business_id),
-
-    CONSTRAINT fk_work_entry_items_subtype
-        FOREIGN KEY (work_subtype_id, business_id, work_type_id)
-            REFERENCES work_subtypes (id, business_id, work_type_id),
 
     CONSTRAINT chk_work_entry_items_quantity
         CHECK (total_work > 0),
@@ -609,8 +516,6 @@ CREATE TABLE work_entry_items
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci;
-
-
 
 -- ============================================================
 -- 10. EVENTS
@@ -941,8 +846,7 @@ CREATE TABLE invoice_items
 
     KEY              idx_invoice_items_work (
         work_entry_id,
-        business_id,
-        customer_id
+        business_id
     ),
 
     KEY              idx_invoice_items_booking (
@@ -956,8 +860,8 @@ CREATE TABLE invoice_items
             REFERENCES invoices (id, business_id, customer_id),
 
     CONSTRAINT fk_invoice_items_work_entry
-        FOREIGN KEY (work_entry_id, business_id, customer_id)
-            REFERENCES work_entries (id, business_id, customer_id),
+        FOREIGN KEY (work_entry_id, business_id)
+            REFERENCES work_entries (id, business_id),
 
     CONSTRAINT fk_invoice_items_event_booking
         FOREIGN KEY (event_booking_id, business_id, customer_id)
@@ -979,7 +883,10 @@ CREATE TABLE invoice_items
 
     CONSTRAINT chk_invoice_item_amount
         CHECK (amount >= 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_0900_ai_ci;
 
 
 -- ============================================================

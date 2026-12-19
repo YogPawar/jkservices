@@ -15,9 +15,6 @@ import lombok.Setter;
     name = "work_entries",
     uniqueConstraints = {
       @UniqueConstraint(
-          name = "uk_work_entry_id_business_customer",
-          columnNames = {"id", "business_id", "customer_id"}),
-      @UniqueConstraint(
           name = "uk_work_entry_id_business",
           columnNames = {"id", "business_id"})
     },
@@ -41,9 +38,6 @@ public class WorkEntryEntity {
 
   @Column(name = "farmer_id", nullable = false)
   private Long farmerId;
-
-  @Column(name = "customer_id", nullable = false)
-  private Long customerId;
 
   @Column(name = "work_date", nullable = false)
   private LocalDate workDate;

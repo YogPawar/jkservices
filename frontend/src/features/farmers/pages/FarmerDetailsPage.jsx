@@ -13,6 +13,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditIcon from "@mui/icons-material/Edit";
 
@@ -89,8 +90,31 @@ export default function FarmerDetailsPage() {
     );
   }
 
+  if (error && !farmer) {
+    return (
+      <Stack spacing={2}>
+        <Alert severity="error">{error}</Alert>
+
+        <Box>
+          <Button
+            variant="outlined"
+            startIcon={<ArrowBackIcon />}
+            onClick={() => navigate("/farmers")}
+          >
+            Back to Farmers
+          </Button>
+        </Box>
+      </Stack>
+    );
+  }
+
+  if (!farmer) {
+    return <Alert severity="warning">Farmer not found.</Alert>;
+  }
+
   return (
     <Stack spacing={3}>
+      {/* Page Header */}
       <Stack
         direction={{ xs: "column", sm: "row" }}
         justifyContent="space-between"
@@ -103,7 +127,7 @@ export default function FarmerDetailsPage() {
           </Typography>
 
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            View registered farmer information.
+            Manage farmer information and work history.
           </Typography>
         </Box>
 
@@ -117,88 +141,85 @@ export default function FarmerDetailsPage() {
             Back
           </Button>
 
-          {farmer && (
-            <Button
-              variant="contained"
-              startIcon={<EditIcon />}
-              onClick={() => navigate(`/farmers/${farmer.id}/edit`)}
-            >
-              Edit Farmer
-            </Button>
-          )}
+          <Button
+            variant="outlined"
+            startIcon={<EditIcon />}
+            onClick={() => navigate(`/farmers/${farmer.id}/edit`)}
+          >
+            Edit Farmer
+          </Button>
         </Stack>
       </Stack>
 
       {error && <Alert severity="error">{error}</Alert>}
 
-      {farmer && (
-        <Card>
-          <CardContent>
-            <Stack spacing={3}>
-              <Stack
-                direction={{ xs: "column", sm: "row" }}
-                justifyContent="space-between"
-                alignItems={{ sm: "center" }}
-                spacing={2}
-              >
-                <Box>
-                  <Typography variant="h5" fontWeight={800}>
-                    {farmer.name}
-                  </Typography>
+      {/* Farmer Information */}
+      <Card>
+        <CardContent>
+          <Stack spacing={3}>
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              justifyContent="space-between"
+              alignItems={{ sm: "center" }}
+              spacing={2}
+            >
+              <Box>
+                <Typography variant="h5" fontWeight={800}>
+                  {farmer.name}
+                </Typography>
 
-                  <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-                    Farmer Code: {farmer.farmerCode || "—"}
-                  </Typography>
-                </Box>
+                <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                  Farmer Code: {farmer.farmerCode || "—"}
+                </Typography>
+              </Box>
 
-                <Chip
-                  label={farmer.active ? "Active" : "Inactive"}
-                  color={farmer.active ? "success" : "default"}
-                  variant="outlined"
-                />
-              </Stack>
-
-              <Divider />
-
-              <Grid container spacing={3}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <DetailItem label="Farmer Name" value={farmer.name} />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <DetailItem label="Mobile Number" value={farmer.phone} />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <DetailItem label="Village" value={farmer.village} />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <DetailItem
-                    label="Status"
-                    value={farmer.active ? "Active" : "Inactive"}
-                  />
-                </Grid>
-
-                <Grid size={{ xs: 12 }}>
-                  <DetailItem label="Address" value={farmer.address} />
-                </Grid>
-
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <DetailItem
-                    label="Registered On"
-                    value={
-                      farmer.createdAt
-                        ? new Date(farmer.createdAt).toLocaleString()
-                        : "—"
-                    }
-                  />
-                </Grid>
-              </Grid>
+              <Chip
+                label={farmer.active ? "Active" : "Inactive"}
+                color={farmer.active ? "success" : "default"}
+                variant="outlined"
+              />
             </Stack>
-          </CardContent>
-        </Card>
-      )}
+
+            <Divider />
+
+            <Grid container spacing={3}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <DetailItem label="Farmer Name" value={farmer.name} />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <DetailItem label="Mobile Number" value={farmer.phone} />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <DetailItem label="Village" value={farmer.village} />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <DetailItem
+                  label="Status"
+                  value={farmer.active ? "Active" : "Inactive"}
+                />
+              </Grid>
+
+              <Grid size={{ xs: 12 }}>
+                <DetailItem label="Address" value={farmer.address} />
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <DetailItem
+                  label="Registered On"
+                  value={
+                    farmer.createdAt
+                      ? new Date(farmer.createdAt).toLocaleString("en-IN")
+                      : "—"
+                  }
+                />
+              </Grid>
+            </Grid>
+          </Stack>
+        </CardContent>
+      </Card>
     </Stack>
   );
 }
