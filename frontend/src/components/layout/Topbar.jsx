@@ -1,4 +1,5 @@
 import { useState } from "react";
+
 import {
   AppBar,
   Box,
@@ -9,6 +10,7 @@ import {
   Menu,
   MenuItem,
   Divider,
+  Stack,
 } from "@mui/material";
 
 import MenuIcon from "@mui/icons-material/Menu";
@@ -16,10 +18,12 @@ import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import LogoutIcon from "@mui/icons-material/Logout";
 
 import { useNavigate } from "react-router-dom";
+
 import { useAuth } from "../../features/auth/context/AuthContext";
+import BusinessSelector from "./BusinessSelector";
 
 export default function Topbar({ title, onMenuClick, showMenu }) {
-  const { user, logout } = useAuth();
+  const { user, logout, activeBusiness } = useAuth();
   const navigate = useNavigate();
 
   const [anchorEl, setAnchorEl] = useState(null);
@@ -38,6 +42,12 @@ export default function Topbar({ title, onMenuClick, showMenu }) {
     navigate("/login", { replace: true });
   };
 
+  const businessRole =
+    activeBusiness?.role ??
+    activeBusiness?.businessRole ??
+    user?.role ??
+    "User";
+
   return (
     <AppBar
       position="sticky"
@@ -45,39 +55,52 @@ export default function Topbar({ title, onMenuClick, showMenu }) {
       elevation={0}
       sx={{ borderBottom: "1px solid #e6ebe4" }}
     >
-      <Toolbar>
+      <Toolbar sx={{ gap: 2 }}>
         {showMenu && (
           <IconButton
             edge="start"
             onClick={onMenuClick}
-            sx={{ mr: 2 }}
+            sx={{ mr: 0.5 }}
             aria-label="Open navigation"
           >
             <MenuIcon />
           </IconButton>
         )}
 
-        <Typography fontWeight={700} sx={{ flexGrow: 1 }}>
+        <Typography
+          fontWeight={700}
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+          }}
+          noWrap
+        >
           {title}
         </Typography>
 
-        <Chip
-          label="Business Admin"
-          color="success"
-          variant="outlined"
-          size="small"
-          sx={{ mr: 1 }}
-        />
+        <Stack direction="row" alignItems="center" spacing={1.5}>
+          <BusinessSelector />
 
-        <IconButton
-          onClick={handleProfileClick}
-          aria-label="Open profile menu"
-          aria-controls={anchorEl ? "profile-menu" : undefined}
-          aria-haspopup="true"
-          aria-expanded={Boolean(anchorEl)}
-        >
-          <AccountCircleIcon />
-        </IconButton>
+          {activeBusiness && (
+            <Chip
+              label={businessRole}
+              color="success"
+              variant="outlined"
+              size="small"
+              sx={{ display: { xs: "none", sm: "flex" } }}
+            />
+          )}
+
+          <IconButton
+            onClick={handleProfileClick}
+            aria-label="Open profile menu"
+            aria-controls={anchorEl ? "profile-menu" : undefined}
+            aria-haspopup="true"
+            aria-expanded={Boolean(anchorEl)}
+          >
+            <AccountCircleIcon />
+          </IconButton>
+        </Stack>
 
         <Menu
           id="profile-menu"
@@ -93,11 +116,28 @@ export default function Topbar({ title, onMenuClick, showMenu }) {
             horizontal: "right",
           }}
         >
-          <Box sx={{ px: 2, py: 1, minWidth: 180 }}>
+          <Box sx={{ px: 2, py: 1, minWidth: 200 }}>
             <Typography fontWeight={600}>{user?.fullName || "User"}</Typography>
+
             <Typography variant="body2" color="text.secondary">
               {user?.email || ""}
             </Typography>
+
+            {activeBusiness && (
+              <>
+                <Divider sx={{ my: 1 }} />
+
+                <Typography variant="caption" color="text.secondary">
+                  Active business
+                </Typography>
+
+                <Typography variant="body2" fontWeight={600}>
+                  {activeBusiness.businessName ??
+                    activeBusiness.name ??
+                    "Business"}
+                </Typography>
+              </>
+            )}
           </Box>
 
           <Divider />

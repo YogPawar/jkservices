@@ -12,6 +12,45 @@ import authService from "../services/authService";
 
 const AuthContext = createContext(null);
 
+const ACTIVE_BUSINESS_STORAGE_KEY = "activeBusinessId";
+
+/**
+ * Extract businesses from the authenticated user's effective access.
+ *
+ * Supports:
+ * 1. user.businesses
+ * 2. user.organizations[].businesses
+ * 3. user.businessAccesses
+ * 4. user.effectiveBusinessAccesses
+ */
+function extractBusinesses(user) {
+  if (!user) return [];
+
+  const directBusinesses =
+    user.businesses ?? user.effectiveBusinessAccesses ?? user.businessAccesses;
+
+  if (Array.isArray(directBusinesses)) {
+    return directBusinesses;
+  }
+
+  if (Array.isArray(user.organizations)) {
+    return user.organizations.flatMap((organization) =>
+      (organization.businesses ?? []).map((business) => ({
+        ...business,
+        organizationId: business.organizationId ?? organization.organizationId,
+        organizationName:
+          business.organizationName ?? organization.organizationName,
+      })),
+    );
+  }
+
+  return [];
+}
+
+function getBusinessId(business) {
+  return business?.businessId ?? business?.id ?? null;
+}
+
 export function AuthProvider({ children }) {
   const [accessToken, setAccessToken] = useState(() =>
     sessionStorage.getItem("accessToken"),
@@ -19,17 +58,24 @@ export function AuthProvider({ children }) {
 
   const [user, setUser] = useState(null);
 
+  const [activeBusinessId, setActiveBusinessId] = useState(() =>
+    sessionStorage.getItem(ACTIVE_BUSINESS_STORAGE_KEY),
+  );
+
   const [isInitializing, setIsInitializing] = useState(() =>
     Boolean(sessionStorage.getItem("accessToken")),
   );
 
-  // Clears the local authentication session.
+  // Clears the local authentication and business session.
   const clearSession = useCallback(() => {
     sessionStorage.removeItem("accessToken");
+    sessionStorage.removeItem(ACTIVE_BUSINESS_STORAGE_KEY);
+
     delete api.defaults.headers.common.Authorization;
 
     setAccessToken(null);
     setUser(null);
+    setActiveBusinessId(null);
   }, []);
 
   // Restore and validate an existing session.
@@ -41,21 +87,32 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    let active = true;
+
     api.defaults.headers.common.Authorization = `Bearer ${storedToken}`;
 
     authService
       .getCurrentUser()
       .then((response) => {
-        const authenticatedUser = response?.data ?? response;
+        if (!active) return;
 
+        const authenticatedUser = response?.data ?? response;
         setUser(authenticatedUser);
       })
       .catch(() => {
-        clearSession();
+        if (active) {
+          clearSession();
+        }
       })
       .finally(() => {
-        setIsInitializing(false);
+        if (active) {
+          setIsInitializing(false);
+        }
       });
+
+    return () => {
+      active = false;
+    };
   }, [clearSession]);
 
   // Login and load the complete authenticated user profile.
@@ -68,7 +125,6 @@ export function AuthProvider({ children }) {
         throw new Error("Login response does not contain an access token.");
       }
 
-      // Store the access token before requesting /auth/me.
       sessionStorage.setItem("accessToken", result.accessToken);
 
       api.defaults.headers.common.Authorization = `Bearer ${result.accessToken}`;
@@ -76,8 +132,6 @@ export function AuthProvider({ children }) {
       setAccessToken(result.accessToken);
 
       try {
-        // Fetch the authoritative user profile, including organization
-        // memberships and effective business access.
         const currentUserResponse = await authService.getCurrentUser();
 
         const authenticatedUser =
@@ -91,7 +145,6 @@ export function AuthProvider({ children }) {
 
         return authenticatedUser;
       } catch (error) {
-        // Do not leave a partially authenticated session behind.
         clearSession();
         throw error;
       }
@@ -104,16 +157,104 @@ export function AuthProvider({ children }) {
     clearSession();
   }, [clearSession]);
 
+  // Resolve the authenticated user's available businesses.
+  const businesses = useMemo(() => extractBusinesses(user), [user]);
+
+  // Resolve the currently selected business.
+  const activeBusiness = useMemo(() => {
+    if (businesses.length === 0) return null;
+
+    const selectedBusiness = businesses.find(
+      (business) =>
+        String(getBusinessId(business)) === String(activeBusinessId),
+    );
+
+    // If the saved business is no longer accessible, use the first
+    // business returned by the authenticated user's effective access.
+    return selectedBusiness ?? businesses[0];
+  }, [businesses, activeBusinessId]);
+
+  // Keep the selected business ID synchronized with the session.
+  useEffect(() => {
+    if (!activeBusiness) {
+      sessionStorage.removeItem(ACTIVE_BUSINESS_STORAGE_KEY);
+      return;
+    }
+
+    const businessId = getBusinessId(activeBusiness);
+
+    if (businessId != null) {
+      const normalizedId = String(businessId);
+
+      if (normalizedId !== activeBusinessId) {
+        setActiveBusinessId(normalizedId);
+      }
+
+      sessionStorage.setItem(ACTIVE_BUSINESS_STORAGE_KEY, normalizedId);
+    }
+  }, [activeBusiness, activeBusinessId]);
+
+  // Change the active business.
+  const selectActiveBusiness = useCallback(
+    (businessOrId) => {
+      const requestedId =
+        typeof businessOrId === "object"
+          ? getBusinessId(businessOrId)
+          : businessOrId;
+
+      if (requestedId == null) {
+        throw new Error("A valid business ID is required.");
+      }
+
+      const accessibleBusiness = businesses.find(
+        (business) => String(getBusinessId(business)) === String(requestedId),
+      );
+
+      if (!accessibleBusiness) {
+        throw new Error("You do not have access to the selected business.");
+      }
+
+      const normalizedId = String(getBusinessId(accessibleBusiness));
+
+      sessionStorage.setItem(ACTIVE_BUSINESS_STORAGE_KEY, normalizedId);
+
+      setActiveBusinessId(normalizedId);
+
+      return accessibleBusiness;
+    },
+    [businesses],
+  );
+
   const value = useMemo(
     () => ({
       user,
       accessToken,
+
       isAuthenticated: Boolean(accessToken && user),
       isInitializing,
+
+      // Available business context.
+      businesses,
+      activeBusiness,
+      activeBusinessId: activeBusiness ? getBusinessId(activeBusiness) : null,
+
+      // Authentication actions.
       login,
       logout,
+
+      // Business selection action.
+      selectActiveBusiness,
     }),
-    [user, accessToken, isInitializing, login, logout],
+    [
+      user,
+      accessToken,
+      isInitializing,
+      businesses,
+      activeBusiness,
+      login,
+      logout,
+      selectActiveBusiness,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

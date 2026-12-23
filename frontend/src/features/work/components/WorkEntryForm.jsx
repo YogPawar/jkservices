@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -9,6 +9,12 @@ import {
   IconButton,
   Paper,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   TextField,
   Typography,
 } from "@mui/material";
@@ -49,6 +55,16 @@ export default function WorkEntryForm({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  const previewTotal = useMemo(
+    () =>
+      items.reduce(
+        (total, item) =>
+          total + (item.amount === "" ? 0 : Number(item.amount) || 0),
+        0,
+      ),
+    [items],
+  );
 
   const updateItem = (index, field, value) => {
     setItems((current) =>
@@ -166,7 +182,6 @@ export default function WorkEntryForm({
       <Stack spacing={3}>
         {error && <Alert severity="error">{error}</Alert>}
 
-        {/* Work Entry Details */}
         <Box>
           <Typography variant="subtitle1" fontWeight={700} mb={2}>
             Work Entry Details
@@ -203,17 +218,23 @@ export default function WorkEntryForm({
 
         <Divider />
 
-        {/* Work Items */}
         <Box>
           <Stack
-            direction="row"
-            alignItems="center"
+            direction={{ xs: "column", sm: "row" }}
+            alignItems={{ xs: "stretch", sm: "center" }}
             justifyContent="space-between"
+            spacing={1}
             mb={2}
           >
-            <Typography variant="subtitle1" fontWeight={700}>
-              Work Items
-            </Typography>
+            <Box>
+              <Typography variant="subtitle1" fontWeight={700}>
+                Work Items
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Add items below. They will be saved together when you save the
+                work entry.
+              </Typography>
+            </Box>
 
             <Button
               size="small"
@@ -226,109 +247,133 @@ export default function WorkEntryForm({
             </Button>
           </Stack>
 
-          <Stack spacing={2}>
-            {items.map((item, index) => (
-              <Paper
-                key={index}
-                variant="outlined"
-                sx={{ p: 2, borderRadius: 2 }}
-              >
-                <Stack spacing={2}>
-                  <Stack
-                    direction="row"
-                    justifyContent="space-between"
-                    alignItems="center"
-                  >
-                    <Typography fontWeight={700}>
-                      Work Item {index + 1}
-                    </Typography>
+          <TableContainer
+            component={Paper}
+            variant="outlined"
+            sx={{ borderRadius: 2 }}
+          >
+            <Table size="small" sx={{ minWidth: 850 }}>
+              <TableHead>
+                <TableRow sx={{ backgroundColor: "action.hover" }}>
+                  <TableCell width={55}>#</TableCell>
+                  <TableCell sx={{ minWidth: 170 }}>Work Type *</TableCell>
+                  <TableCell sx={{ minWidth: 170 }}>Work Subtype</TableCell>
+                  <TableCell sx={{ minWidth: 140 }}>Total Work *</TableCell>
+                  <TableCell sx={{ minWidth: 140 }}>Amount *</TableCell>
+                  <TableCell align="center" width={70}>
+                    Action
+                  </TableCell>
+                </TableRow>
+              </TableHead>
 
-                    {items.length > 1 && (
-                      <IconButton
-                        color="error"
-                        size="small"
-                        onClick={() => removeItem(index)}
-                        disabled={saving}
-                        aria-label={`Remove work item ${index + 1}`}
-                      >
-                        <DeleteOutlineIcon />
-                      </IconButton>
-                    )}
-                  </Stack>
+              <TableBody>
+                {items.map((item, index) => (
+                  <TableRow key={index} hover>
+                    <TableCell>{index + 1}</TableCell>
 
-                  <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 6 }}>
+                    <TableCell>
                       <TextField
                         fullWidth
                         required
-                        label="Work Type"
+                        size="small"
                         placeholder="e.g. Nangarin"
                         value={item.workType}
                         onChange={(event) =>
                           updateItem(index, "workType", event.target.value)
                         }
                         disabled={saving}
+                        slotProps={{
+                          htmlInput: { maxLength: 100 },
+                        }}
                       />
-                    </Grid>
+                    </TableCell>
 
-                    <Grid size={{ xs: 12, sm: 6 }}>
+                    <TableCell>
                       <TextField
                         fullWidth
-                        label="Work Subtype"
+                        size="small"
                         placeholder="e.g. Tractor Work"
                         value={item.workSubtype}
                         onChange={(event) =>
                           updateItem(index, "workSubtype", event.target.value)
                         }
                         disabled={saving}
+                        slotProps={{
+                          htmlInput: { maxLength: 100 },
+                        }}
                       />
-                    </Grid>
+                    </TableCell>
 
-                    <Grid size={{ xs: 12, sm: 6 }}>
+                    <TableCell>
                       <TextField
                         fullWidth
                         required
+                        size="small"
                         type="number"
-                        label="Total Work"
-                        placeholder="Enter quantity"
+                        placeholder="Quantity"
                         value={item.totalWork}
                         onChange={(event) =>
                           updateItem(index, "totalWork", event.target.value)
                         }
+                        disabled={saving}
                         slotProps={{
                           htmlInput: { min: "0.001", step: "0.001" },
                         }}
-                        disabled={saving}
                       />
-                    </Grid>
+                    </TableCell>
 
-                    <Grid size={{ xs: 12, sm: 6 }}>
+                    <TableCell>
                       <TextField
                         fullWidth
                         required
+                        size="small"
                         type="number"
-                        label="Amount"
-                        placeholder="Enter amount"
+                        placeholder="Amount"
                         value={item.amount}
                         onChange={(event) =>
                           updateItem(index, "amount", event.target.value)
                         }
+                        disabled={saving}
                         slotProps={{
                           htmlInput: { min: "0", step: "0.01" },
                         }}
-                        disabled={saving}
                       />
-                    </Grid>
-                  </Grid>
-                </Stack>
-              </Paper>
-            ))}
+                    </TableCell>
+
+                    <TableCell align="center">
+                      <IconButton
+                        color="error"
+                        size="small"
+                        onClick={() => removeItem(index)}
+                        disabled={saving || items.length === 1}
+                        aria-label={`Remove work item ${index + 1}`}
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          <Stack
+            direction="row"
+            justifyContent="flex-end"
+            alignItems="center"
+            mt={2}
+          >
+            <Typography variant="body2" color="text.secondary" mr={1}>
+              Items amount preview:
+            </Typography>
+            <Typography variant="subtitle1" fontWeight={700}>
+              ₹{previewTotal.toFixed(2)}
+            </Typography>
           </Stack>
         </Box>
 
         <Divider />
 
-        {/* Notes */}
         <TextField
           fullWidth
           multiline
@@ -340,7 +385,6 @@ export default function WorkEntryForm({
           disabled={saving}
         />
 
-        {/* Actions */}
         <Stack
           direction={{ xs: "column-reverse", sm: "row" }}
           justifyContent="flex-end"
@@ -358,7 +402,7 @@ export default function WorkEntryForm({
           <Button
             type="submit"
             variant="contained"
-            disabled={saving}
+            disabled={saving || items.length === 0}
             startIcon={
               saving ? <CircularProgress size={18} color="inherit" /> : null
             }

@@ -38,8 +38,15 @@ import EditFarmerPage from "../features/farmers/pages/EditFarmerPage.jsx";
 import FarmerDetailsPage from "../features/farmers/pages/FarmerDetailsPage.jsx";
 
 // Work module
+import WorkListPage from "../features/work/pages/WorkListPage.jsx";
 import AddWorkEntryPage from "../features/work/pages/AddWorkEntryPage.jsx";
 import WorkEntryDetailsPage from "../features/work/pages/WorkEntryDetailsPage.jsx";
+
+// Invoice module
+import InvoiceListPage from "../features/invoices/pages/InvoiceListPage.jsx";
+import CreateInvoicePage from "../features/invoices/pages/CreateInvoicePage.jsx";
+import InvoiceDetailsPage from "../features/invoices/pages/InvoiceDetailsPage.jsx";
+import EditDraftInvoicePage from "../features/invoices/pages/EditDraftInvoicePage.jsx";
 
 // User Management module
 import UsersPage from "../features/users/pages/UsersPage.jsx";
@@ -258,12 +265,34 @@ const router = createBrowserRouter([
 
           // Work module
           {
-            path: "farmers/:farmerId/work-entries/new",
+            path: "work",
+            element: <WorkListPage />,
+          },
+          {
+            path: "work/new",
             element: <AddWorkEntryPage />,
           },
           {
             path: "farmers/:farmerId/work-entries/:workEntryId",
             element: <WorkEntryDetailsPage />,
+          },
+
+          // Invoice module
+          {
+            path: "invoices",
+            element: <InvoiceListPage />,
+          },
+          {
+            path: "invoices/new",
+            element: <CreateInvoicePage />,
+          },
+          {
+            path: "invoices/:invoiceId",
+            element: <InvoiceDetailsPage />,
+          },
+          {
+            path: "invoices/:invoiceId/edit",
+            element: <EditDraftInvoicePage />,
           },
 
           // User Management module
@@ -287,11 +316,11 @@ const router = createBrowserRouter([
           // Other modules
           {
             path: "daily-work",
-            element: <AddWorkEntryPage />,
+            element: <Navigate to="/work/new" replace />,
           },
           {
             path: "billing",
-            element: <ModulePlaceholder title="Billing" />,
+            element: <Navigate to="/invoices" replace />,
           },
           {
             path: "payments",

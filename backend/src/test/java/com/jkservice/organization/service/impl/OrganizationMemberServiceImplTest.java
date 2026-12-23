@@ -13,7 +13,7 @@ import static org.mockito.Mockito.*;
 
 import com.jkservice.common.exception.DuplicateResourceException;
 import com.jkservice.common.exception.ResourceNotFoundException;
-import com.jkservice.logging.audit.service.AuditLogService;
+import com.jkservice.audit.service.AuditLogService;
 import com.jkservice.organization.dto.request.CreateOrganizationMemberRequest;
 import com.jkservice.organization.dto.request.UpdateOrganizationMemberRequest;
 import com.jkservice.organization.dto.response.OrganizationMemberResponse;

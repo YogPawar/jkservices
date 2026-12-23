@@ -18,7 +18,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditIcon from "@mui/icons-material/Edit";
 
 import { getFarmer } from "../api/farmerService";
-import appConfig from "../../../app/appConfig";
+import { useAuth } from "../../auth/context/AuthContext";
 
 function DetailItem({ label, value }) {
   return (
@@ -26,7 +26,6 @@ function DetailItem({ label, value }) {
       <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
         {label}
       </Typography>
-
       <Typography variant="body1" fontWeight={600}>
         {value || "—"}
       </Typography>
@@ -37,6 +36,7 @@ function DetailItem({ label, value }) {
 export default function FarmerDetailsPage() {
   const { farmerId } = useParams();
   const navigate = useNavigate();
+  const { activeBusinessId, isInitializing } = useAuth();
 
   const [farmer, setFarmer] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -46,11 +46,19 @@ export default function FarmerDetailsPage() {
     let isMounted = true;
 
     async function loadFarmer() {
+      if (isInitializing) return;
+
+      if (!activeBusinessId) {
+        setError("No active business selected.");
+        setIsLoading(false);
+        return;
+      }
+
       setIsLoading(true);
       setError("");
 
       try {
-        const response = await getFarmer(appConfig.businessId, farmerId);
+        const response = await getFarmer(activeBusinessId, farmerId);
 
         if (!response.success) {
           throw new Error(response.message || "Unable to retrieve farmer");
@@ -80,7 +88,7 @@ export default function FarmerDetailsPage() {
     return () => {
       isMounted = false;
     };
-  }, [farmerId]);
+  }, [farmerId, activeBusinessId, isInitializing]);
 
   if (isLoading) {
     return (
@@ -94,7 +102,6 @@ export default function FarmerDetailsPage() {
     return (
       <Stack spacing={2}>
         <Alert severity="error">{error}</Alert>
-
         <Box>
           <Button
             variant="outlined"
@@ -114,7 +121,6 @@ export default function FarmerDetailsPage() {
 
   return (
     <Stack spacing={3}>
-      {/* Page Header */}
       <Stack
         direction={{ xs: "column", sm: "row" }}
         justifyContent="space-between"
@@ -125,7 +131,6 @@ export default function FarmerDetailsPage() {
           <Typography variant="h5" fontWeight={800}>
             Farmer Details
           </Typography>
-
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
             Manage farmer information and work history.
           </Typography>
@@ -153,7 +158,6 @@ export default function FarmerDetailsPage() {
 
       {error && <Alert severity="error">{error}</Alert>}
 
-      {/* Farmer Information */}
       <Card>
         <CardContent>
           <Stack spacing={3}>
@@ -167,7 +171,6 @@ export default function FarmerDetailsPage() {
                 <Typography variant="h5" fontWeight={800}>
                   {farmer.name}
                 </Typography>
-
                 <Typography color="text.secondary" sx={{ mt: 0.5 }}>
                   Farmer Code: {farmer.farmerCode || "—"}
                 </Typography>
@@ -186,26 +189,21 @@ export default function FarmerDetailsPage() {
               <Grid size={{ xs: 12, sm: 6 }}>
                 <DetailItem label="Farmer Name" value={farmer.name} />
               </Grid>
-
               <Grid size={{ xs: 12, sm: 6 }}>
                 <DetailItem label="Mobile Number" value={farmer.phone} />
               </Grid>
-
               <Grid size={{ xs: 12, sm: 6 }}>
                 <DetailItem label="Village" value={farmer.village} />
               </Grid>
-
               <Grid size={{ xs: 12, sm: 6 }}>
                 <DetailItem
                   label="Status"
                   value={farmer.active ? "Active" : "Inactive"}
                 />
               </Grid>
-
               <Grid size={{ xs: 12 }}>
                 <DetailItem label="Address" value={farmer.address} />
               </Grid>
-
               <Grid size={{ xs: 12, sm: 6 }}>
                 <DetailItem
                   label="Registered On"

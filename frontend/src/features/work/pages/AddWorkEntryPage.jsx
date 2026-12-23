@@ -9,39 +9,32 @@ import {
   Card,
   CardContent,
   CircularProgress,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  IconButton,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
 
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import AddIcon from "@mui/icons-material/Add";
-import CloseIcon from "@mui/icons-material/Close";
 import PhoneIcon from "@mui/icons-material/Phone";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 
-import appConfig from "../../../app/appConfig";
 import useFarmers from "../../farmers/hooks/useFarmers";
+import { useAuth } from "../../auth/context/AuthContext";
 import WorkEntryForm from "../components/WorkEntryForm";
-import WorkHistoryTable from "../components/WorkHistoryTable";
 
 export default function AddWorkEntryPage() {
   const navigate = useNavigate();
+
+  const { activeBusinessId, isInitializing } = useAuth();
 
   const {
     farmers,
     isLoading,
     error: farmerError,
     loadFarmers,
-  } = useFarmers(appConfig.businessId);
+  } = useFarmers(activeBusinessId);
 
   const [selectedFarmer, setSelectedFarmer] = useState(null);
-  const [workDialogOpen, setWorkDialogOpen] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   const activeFarmers = useMemo(
     () => farmers.filter((farmer) => farmer.active),
@@ -73,20 +66,40 @@ export default function AddWorkEntryPage() {
 
   const handleFarmerChange = (_, farmer) => {
     setSelectedFarmer(farmer);
-    setWorkDialogOpen(false);
-    setRefreshKey(0);
   };
 
   const handleWorkSaved = () => {
-    setWorkDialogOpen(false);
-    setRefreshKey((current) => current + 1);
+    navigate("/work", { replace: true });
   };
 
-  const handleViewEntry = (workEntryId) => {
-    if (!selectedFarmer) return;
+  if (isInitializing) {
+    return (
+      <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
 
-    navigate(`/farmers/${selectedFarmer.id}/work-entries/${workEntryId}`);
-  };
+  if (!activeBusinessId) {
+    return (
+      <Stack spacing={2}>
+        <Alert severity="warning">
+          No active business selected. Please select a business before recording
+          work.
+        </Alert>
+
+        <Button
+          variant="outlined"
+          color="inherit"
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate("/work")}
+          sx={{ alignSelf: "flex-start" }}
+        >
+          Back to Work List
+        </Button>
+      </Stack>
+    );
+  }
 
   return (
     <Stack spacing={3}>
@@ -99,11 +112,11 @@ export default function AddWorkEntryPage() {
       >
         <Box>
           <Typography variant="h4" fontWeight={800}>
-            Daily Work
+            Add Work
           </Typography>
 
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            Select a farmer and manage their daily work entries.
+            Select a farmer and record their work details.
           </Typography>
         </Box>
 
@@ -111,9 +124,9 @@ export default function AddWorkEntryPage() {
           variant="outlined"
           color="inherit"
           startIcon={<ArrowBackIcon />}
-          onClick={() => navigate("/farmers")}
+          onClick={() => navigate("/work")}
         >
-          Back to Farmers
+          Back to Work List
         </Button>
       </Stack>
 
@@ -210,7 +223,7 @@ export default function AddWorkEntryPage() {
                     </Typography>
 
                     <Typography variant="h5" fontWeight={800}>
-                      {selectedFarmer.name}
+                      {selectedFarmer.name || "Unnamed Farmer"}
                     </Typography>
 
                     <Typography variant="body2" color="text.secondary">
@@ -257,53 +270,18 @@ export default function AddWorkEntryPage() {
             </CardContent>
           </Card>
 
-          {/* Work History */}
-          <WorkHistoryTable
-            key={selectedFarmer.id}
-            businessId={appConfig.businessId}
-            farmerId={selectedFarmer.id}
-            refreshKey={refreshKey}
-            onAdd={() => setWorkDialogOpen(true)}
-            onView={handleViewEntry}
-          />
-
-          {/* Add Work Dialog */}
-          <Dialog
-            open={workDialogOpen}
-            onClose={() => setWorkDialogOpen(false)}
-            fullWidth
-            maxWidth="lg"
-            scroll="paper"
-          >
-            <DialogTitle>
-              <Stack
-                direction="row"
-                justifyContent="space-between"
-                alignItems="center"
-              >
-                <Typography variant="h6" fontWeight={800}>
-                  Add Work Entry
-                </Typography>
-
-                <IconButton
-                  onClick={() => setWorkDialogOpen(false)}
-                  aria-label="Close"
-                >
-                  <CloseIcon />
-                </IconButton>
-              </Stack>
-            </DialogTitle>
-
-            <DialogContent dividers>
+          {/* Work Entry Form */}
+          <Card variant="outlined">
+            <CardContent>
               <WorkEntryForm
-                key={selectedFarmer.id}
-                businessId={appConfig.businessId}
+                key={`${activeBusinessId}-${selectedFarmer.id}`}
+                businessId={activeBusinessId}
                 farmerId={selectedFarmer.id}
                 onSuccess={handleWorkSaved}
-                onCancel={() => setWorkDialogOpen(false)}
+                onCancel={() => navigate("/work")}
               />
-            </DialogContent>
-          </Dialog>
+            </CardContent>
+          </Card>
         </>
       )}
     </Stack>

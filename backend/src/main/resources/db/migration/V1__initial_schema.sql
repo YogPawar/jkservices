@@ -488,20 +488,16 @@ CREATE TABLE work_entry_items
 
     PRIMARY KEY (id),
 
-    UNIQUE KEY uk_work_entry_item_line (
-        work_entry_id,
-        line_number
-        ),
+    UNIQUE KEY uk_work_entry_item_line
+        (work_entry_id, line_number),
 
-    KEY           idx_work_entry_items_entry (
-        work_entry_id,
-        business_id
-    ),
+    -- Supports the composite foreign key from invoice_items.
+    UNIQUE KEY uk_work_entry_item_id_business
+        (id, business_id),
 
-    KEY           idx_work_entry_items_type (
-        business_id,
-        work_type
-    ),
+    KEY           idx_work_entry_items_entry (work_entry_id, business_id),
+
+    KEY           idx_work_entry_items_type (business_id, work_type),
 
     CONSTRAINT fk_work_entry_items_entry
         FOREIGN KEY (work_entry_id, business_id)
@@ -703,24 +699,48 @@ CREATE TABLE event_bookings
 
 CREATE TABLE invoices
 (
-    id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    business_id    BIGINT UNSIGNED NOT NULL,
-    customer_id    BIGINT UNSIGNED NOT NULL,
+    id                        BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    business_id               BIGINT UNSIGNED NOT NULL,
+    customer_id               BIGINT UNSIGNED NOT NULL,
 
-    invoice_number VARCHAR(50)    NOT NULL,
+    invoice_number            VARCHAR(50)    NOT NULL,
 
-    invoice_date   DATE           NOT NULL,
-    due_date       DATE NULL,
+    invoice_date              DATE           NOT NULL,
+    due_date                  DATE NULL,
 
-    total_amount   DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+    billing_period_start      DATE NULL,
+    billing_period_end        DATE NULL,
 
-    status         VARCHAR(30)    NOT NULL DEFAULT 'DRAFT',
-    notes          TEXT NULL,
+    currency_code VARCHAR(3) NOT NULL,
+    subtotal_amount           DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+    discount_amount           DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+    adjustment_amount         DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+    tax_label                 VARCHAR(100) NULL,
+    tax_amount                DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+    total_amount              DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
 
-    created_by     BIGINT UNSIGNED NOT NULL,
+    status                    VARCHAR(30)    NOT NULL DEFAULT 'DRAFT',
 
-    created_at     TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at     TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    notes                     TEXT NULL,
+    terms                     TEXT NULL,
+
+    -- Business details captured for historical invoice rendering.
+    business_name_snapshot    VARCHAR(150) NULL,
+    business_address_snapshot TEXT NULL,
+    business_phone_snapshot   VARCHAR(20) NULL,
+    business_email_snapshot   VARCHAR(255) NULL,
+
+    -- Customer details captured for historical invoice rendering.
+    customer_name_snapshot    VARCHAR(150) NULL,
+    customer_address_snapshot TEXT NULL,
+    customer_phone_snapshot   VARCHAR(20) NULL,
+
+    issued_at                 TIMESTAMP NULL,
+
+    created_by                BIGINT UNSIGNED NOT NULL,
+
+    created_at                TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at                TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
 
@@ -735,29 +755,29 @@ CREATE TABLE invoices
         customer_id
         ),
 
-    KEY            idx_invoices_business_date (
+    KEY                       idx_invoices_business_date (
         business_id,
         invoice_date
     ),
 
-    KEY            idx_invoices_customer_business_date (
+    KEY                       idx_invoices_customer_business_date (
         customer_id,
         business_id,
         invoice_date
     ),
 
-    KEY            idx_invoices_business_status (
+    KEY                       idx_invoices_business_status (
         business_id,
         status
     ),
 
-    KEY            idx_invoices_due_date (
+    KEY                       idx_invoices_due_date (
         business_id,
         due_date,
         status
     ),
 
-    KEY            idx_invoices_creator (created_by),
+    KEY                       idx_invoices_creator (created_by),
 
     CONSTRAINT fk_invoices_business
         FOREIGN KEY (business_id)
@@ -771,12 +791,22 @@ CREATE TABLE invoices
         FOREIGN KEY (created_by)
             REFERENCES app_users (id),
 
-    CONSTRAINT chk_invoices_amount
-        CHECK (total_amount >= 0),
+    CONSTRAINT chk_invoices_amounts
+        CHECK (
+            subtotal_amount >= 0
+                AND discount_amount >= 0
+                AND adjustment_amount >= 0
+                AND tax_amount >= 0
+                AND total_amount >= 0
+            ),
 
     CONSTRAINT chk_invoices_dates
         CHECK (
-            due_date IS NULL OR due_date >= invoice_date
+            (due_date IS NULL OR due_date >= invoice_date)
+                AND
+            (billing_period_start IS NULL
+                OR billing_period_end IS NULL
+                OR billing_period_end >= billing_period_start)
             ),
 
     CONSTRAINT chk_invoices_status
@@ -794,19 +824,32 @@ CREATE TABLE invoices
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE invoice_sequences
+(
+    business_id    BIGINT UNSIGNED NOT NULL,
+    financial_year VARCHAR(9) NOT NULL,
+    last_sequence  BIGINT UNSIGNED NOT NULL DEFAULT 0,
 
+    PRIMARY KEY (business_id, financial_year),
+
+    CONSTRAINT fk_invoice_sequences_business
+        FOREIGN KEY (business_id)
+            REFERENCES businesses (id)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_0900_ai_ci;
 
 -- ============================================================
 -- 13. INVOICE ITEMS
 --
--- An item can refer to:
--- 1. A farming work entry
+-- An invoice item can refer to:
+-- 1. An individual farming work entry item
 -- 2. An event booking
 -- 3. A manual invoice line
 --
--- At most one source may be specified.
--- A source can only be invoiced once.
--- Composite FKs enforce business and customer consistency.
+-- Work items are invoiced individually, not as complete entries.
+-- Description, quantity, amount, work date and location are
+-- snapshots preserved at invoice creation.
 -- ============================================================
 
 CREATE TABLE invoice_items
@@ -817,39 +860,44 @@ CREATE TABLE invoice_items
     customer_id      BIGINT UNSIGNED NOT NULL,
     invoice_id       BIGINT UNSIGNED NOT NULL,
 
-    work_entry_id    BIGINT UNSIGNED NULL,
+    work_entry_item_id BIGINT UNSIGNED NULL,
     event_booking_id BIGINT UNSIGNED NULL,
 
-    description      VARCHAR(500)   NOT NULL,
+    line_number      SMALLINT UNSIGNED NOT NULL,
 
-    quantity         DECIMAL(12, 3) NOT NULL DEFAULT 1.000,
-    unit_price       DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
-    amount           DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
+    description      VARCHAR(500) NOT NULL,
 
-    created_at       TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    work_date        DATE NULL,
+    location         VARCHAR(255) NULL,
+
+    quantity         DECIMAL(14, 3) NOT NULL,
+    amount           DECIMAL(14, 2) NOT NULL,
+
+    created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
 
-    UNIQUE KEY uk_invoice_item_work_entry (
-        work_entry_id
+    UNIQUE KEY uk_invoice_item_line (
+        invoice_id,
+        line_number
         ),
 
     UNIQUE KEY uk_invoice_item_event_booking (
         event_booking_id
         ),
 
-    KEY              idx_invoice_items_invoice (
+    KEY idx_invoice_items_invoice (
         invoice_id,
         business_id,
         customer_id
     ),
 
-    KEY              idx_invoice_items_work (
-        work_entry_id,
+    KEY idx_invoice_items_work_item (
+        work_entry_item_id,
         business_id
     ),
 
-    KEY              idx_invoice_items_booking (
+    KEY idx_invoice_items_booking (
         event_booking_id,
         business_id,
         customer_id
@@ -859,9 +907,9 @@ CREATE TABLE invoice_items
         FOREIGN KEY (invoice_id, business_id, customer_id)
             REFERENCES invoices (id, business_id, customer_id),
 
-    CONSTRAINT fk_invoice_items_work_entry
-        FOREIGN KEY (work_entry_id, business_id)
-            REFERENCES work_entries (id, business_id),
+    CONSTRAINT fk_invoice_items_work_item
+        FOREIGN KEY (work_entry_item_id, business_id)
+            REFERENCES work_entry_items (id, business_id),
 
     CONSTRAINT fk_invoice_items_event_booking
         FOREIGN KEY (event_booking_id, business_id, customer_id)
@@ -870,7 +918,7 @@ CREATE TABLE invoice_items
     CONSTRAINT chk_invoice_item_source
         CHECK (
             NOT (
-                work_entry_id IS NOT NULL
+                work_entry_item_id IS NOT NULL
                     AND event_booking_id IS NOT NULL
                 )
             ),
@@ -878,15 +926,13 @@ CREATE TABLE invoice_items
     CONSTRAINT chk_invoice_item_quantity
         CHECK (quantity > 0),
 
-    CONSTRAINT chk_invoice_item_unit_price
-        CHECK (unit_price >= 0),
-
     CONSTRAINT chk_invoice_item_amount
         CHECK (amount >= 0)
 
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci;
+
 
 
 -- ============================================================

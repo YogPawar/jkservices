@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { getFarmerWorkHistory, getWorkEntry } from "../api/workEntryService";
+import {
+  getBusinessWorkEntries,
+  getFarmerWorkHistory,
+  getWorkEntry,
+} from "../api/workEntryService";
 
 export default function useWorkEntries(
   businessId,
@@ -44,7 +48,9 @@ export default function useWorkEntries(
   }, [businessId, farmerId, page, size]);
 
   useEffect(() => {
-    if (businessId && farmerId) loadHistory();
+    if (businessId && farmerId) {
+      loadHistory();
+    }
   }, [businessId, farmerId, loadHistory]);
 
   return {
@@ -53,6 +59,91 @@ export default function useWorkEntries(
     loading,
     error,
     reload: loadHistory,
+  };
+}
+
+export function useBusinessWorkEntries(
+  businessId,
+  page = 0,
+  size = 20,
+  filters = {},
+) {
+  const search = filters.search || "";
+  const fromDate = filters.fromDate || "";
+  const toDate = filters.toDate || "";
+  const minAmount = filters.minAmount ?? "";
+  const maxAmount = filters.maxAmount ?? "";
+  const sortBy = filters.sortBy || "DATE_DESC";
+
+  const [entries, setEntries] = useState([]);
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadEntries = useCallback(async () => {
+    if (!businessId) {
+      setEntries([]);
+      setTotalElements(0);
+      setTotalPages(0);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await getBusinessWorkEntries(businessId, page, size, {
+        search,
+        fromDate,
+        toDate,
+        minAmount,
+        maxAmount,
+        sortBy,
+      });
+
+      if (response?.success === false) {
+        throw new Error(response.message || "Unable to load work entries");
+      }
+
+      const data = response?.data;
+
+      setEntries(data?.content || []);
+      setTotalElements(data?.totalElements || 0);
+      setTotalPages(data?.totalPages || 0);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to load work entries",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [
+    businessId,
+    page,
+    size,
+    search,
+    fromDate,
+    toDate,
+    minAmount,
+    maxAmount,
+    sortBy,
+  ]);
+
+  useEffect(() => {
+    loadEntries();
+  }, [loadEntries]);
+
+  return {
+    entries,
+    totalElements,
+    totalPages,
+    loading,
+    error,
+    reload: loadEntries,
   };
 }
 
@@ -89,7 +180,9 @@ export function useWorkEntry(businessId, farmerId, workEntryId) {
       }
     }
 
-    if (businessId && farmerId && workEntryId) loadEntry();
+    if (businessId && farmerId && workEntryId) {
+      loadEntry();
+    }
 
     return () => {
       active = false;

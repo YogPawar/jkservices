@@ -13,7 +13,7 @@ import com.jkservice.business.mapper.BusinessMapper;
 import com.jkservice.business.repository.BusinessRepository;
 import com.jkservice.common.exception.DuplicateResourceException;
 import com.jkservice.common.exception.ResourceNotFoundException;
-import com.jkservice.logging.audit.service.AuditLogService;
+import com.jkservice.audit.service.AuditLogService;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;

@@ -1,4 +1,3 @@
-
 package com.jkservice.work.entity;
 
 import jakarta.persistence.*;
@@ -13,20 +12,19 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(
-        name = "work_entry_items",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_work_entry_item_line",
-                        columnNames = {"work_entry_id", "line_number"})
-        },
-        indexes = {
-                @Index(
-                        name = "idx_work_entry_items_entry",
-                        columnList = "work_entry_id, business_id"),
-                @Index(
-                        name = "idx_work_entry_items_type",
-                        columnList = "business_id, work_type")
-        })
+    name = "work_entry_items",
+    uniqueConstraints = {
+      @UniqueConstraint(
+          name = "uk_work_entry_item_line",
+          columnNames = {"work_entry_id", "line_number"}),
+      @UniqueConstraint(
+          name = "uk_work_entry_item_id_business",
+          columnNames = {"id", "business_id"})
+    },
+    indexes = {
+      @Index(name = "idx_work_entry_items_entry", columnList = "work_entry_id, business_id"),
+      @Index(name = "idx_work_entry_items_type", columnList = "business_id, work_type")
+    })
 public class WorkEntryItemEntity {
 
   @Id

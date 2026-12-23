@@ -23,14 +23,16 @@ import { Add, Search, Agriculture } from "@mui/icons-material";
 
 import FarmerTable from "../components/FarmerTable";
 import useFarmers from "../hooks/useFarmers";
-import appConfig from "../../../app/appConfig";
+import { useAuth } from "../../auth/context/AuthContext";
 
 export default function FarmersPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const { activeBusinessId, isInitializing } = useAuth();
+
   const { farmers, isLoading, isMutating, error, loadFarmers, removeFarmer } =
-    useFarmers(appConfig.businessId);
+    useFarmers(activeBusinessId);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
@@ -96,9 +98,24 @@ export default function FarmersPage() {
     }
   }
 
+  if (isInitializing) {
+    return (
+      <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+        Loading business context...
+      </Box>
+    );
+  }
+
+  if (!activeBusinessId) {
+    return (
+      <Alert severity="warning">
+        No active business is available. Please select an accessible business.
+      </Alert>
+    );
+  }
+
   return (
     <Stack spacing={3}>
-      {/* Page heading */}
       <Stack
         direction={{ xs: "column", sm: "row" }}
         justifyContent="space-between"
@@ -109,7 +126,6 @@ export default function FarmersPage() {
           <Typography variant="h4" fontWeight={800}>
             Farmers
           </Typography>
-
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
             Manage your registered farmers and their details.
           </Typography>
@@ -124,7 +140,6 @@ export default function FarmersPage() {
         </Button>
       </Stack>
 
-      {/* Error state */}
       {error && (
         <Alert
           severity="error"
@@ -138,14 +153,12 @@ export default function FarmersPage() {
         </Alert>
       )}
 
-      {/* Summary cards */}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
         <Card sx={{ flex: 1 }}>
           <CardContent>
             <Typography color="text.secondary" variant="body2">
               Total Farmers
             </Typography>
-
             <Typography variant="h4" fontWeight={800} sx={{ mt: 1 }}>
               {isLoading ? "—" : totalFarmers}
             </Typography>
@@ -157,7 +170,6 @@ export default function FarmersPage() {
             <Typography color="text.secondary" variant="body2">
               Active Farmers
             </Typography>
-
             <Typography
               variant="h4"
               fontWeight={800}
@@ -170,7 +182,6 @@ export default function FarmersPage() {
         </Card>
       </Stack>
 
-      {/* Farmer directory */}
       <Card>
         <CardContent>
           <Stack spacing={2}>
@@ -184,7 +195,6 @@ export default function FarmersPage() {
                 <Typography variant="h6" fontWeight={700}>
                   Farmer Directory
                 </Typography>
-
                 <Typography variant="body2" color="text.secondary">
                   Search and manage your farmers.
                 </Typography>
@@ -240,16 +250,13 @@ export default function FarmersPage() {
                 <Agriculture
                   sx={{ fontSize: 48, color: "text.secondary", mb: 1 }}
                 />
-
                 <Typography variant="h6" fontWeight={700}>
                   No farmers to display
                 </Typography>
-
                 <Typography color="text.secondary" sx={{ mt: 1 }}>
                   Farmers registered in your business workspace will appear
                   here.
                 </Typography>
-
                 <Button
                   variant="contained"
                   startIcon={<Add />}
@@ -281,7 +288,6 @@ export default function FarmersPage() {
         </CardContent>
       </Card>
 
-      {/* Deactivation confirmation */}
       <Dialog
         open={isConfirmOpen}
         onClose={() => {
@@ -292,7 +298,6 @@ export default function FarmersPage() {
         }}
       >
         <DialogTitle>Deactivate Farmer?</DialogTitle>
-
         <DialogContent>
           <DialogContentText>
             Are you sure you want to deactivate{" "}
@@ -317,7 +322,6 @@ export default function FarmersPage() {
           >
             Cancel
           </Button>
-
           <Button
             color="error"
             variant="contained"
@@ -329,7 +333,6 @@ export default function FarmersPage() {
         </DialogActions>
       </Dialog>
 
-      {/* Success notification */}
       <Snackbar
         open={Boolean(notification)}
         autoHideDuration={4000}

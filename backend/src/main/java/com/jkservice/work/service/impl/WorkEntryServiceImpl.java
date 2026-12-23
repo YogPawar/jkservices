@@ -7,7 +7,7 @@ import com.jkservice.customer.entity.CustomerEntity;
 import com.jkservice.customer.repository.CustomerRepository;
 import com.jkservice.farmer.entity.FarmerEntity;
 import com.jkservice.farmer.repository.FarmerRepository;
-import com.jkservice.logging.audit.service.AuditLogService;
+import com.jkservice.audit.service.AuditLogService;
 import com.jkservice.work.dto.request.WorkEntryItemRequest;
 import com.jkservice.work.dto.request.WorkEntryRequest;
 import com.jkservice.work.dto.response.WorkEntryItemResponse;
@@ -21,6 +21,7 @@ import com.jkservice.work.repository.WorkEntryRepository;
 import com.jkservice.work.service.WorkEntryService;
 import jakarta.persistence.EntityNotFoundException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -232,6 +233,143 @@ public class WorkEntryServiceImpl implements WorkEntryService {
     return buildResponse(entry, farmer, customer, items, totalAmount);
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public Page<WorkEntrySummaryResponse> searchBusinessWorkEntries(
+      Long businessId,
+      String search,
+      LocalDate fromDate,
+      LocalDate toDate,
+      BigDecimal minAmount,
+      BigDecimal maxAmount,
+      String sortBy,
+      Pageable pageable) {
+
+    businessAccessService.requireBusinessReadAccess(businessId);
+
+    if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+      throw new IllegalArgumentException("From date cannot be later than To date");
+    }
+
+    if (minAmount != null && minAmount.signum() < 0) {
+      throw new IllegalArgumentException("Minimum amount cannot be negative");
+    }
+
+    if (maxAmount != null && maxAmount.signum() < 0) {
+      throw new IllegalArgumentException("Maximum amount cannot be negative");
+    }
+
+    if (minAmount != null && maxAmount != null && minAmount.compareTo(maxAmount) > 0) {
+      throw new IllegalArgumentException("Minimum amount cannot be greater than maximum amount");
+    }
+
+    String normalizedSort =
+        sortBy == null || sortBy.isBlank()
+            ? "DATE_DESC"
+            : sortBy.trim().toUpperCase(java.util.Locale.ROOT);
+
+    if (!java.util.Set.of("DATE_ASC", "DATE_DESC", "AMOUNT_ASC", "AMOUNT_DESC")
+        .contains(normalizedSort)) {
+      throw new IllegalArgumentException("Unsupported work entry sort option");
+    }
+
+    Page<WorkEntryEntity> entries =
+        workEntryRepository.searchBusinessWorkEntries(
+            businessId,
+            normalize(search),
+            fromDate,
+            toDate,
+            minAmount,
+            maxAmount,
+            normalizedSort,
+            pageable);
+
+    if (entries.isEmpty()) {
+      return entries.map(entry ->
+          new WorkEntrySummaryResponse(
+              entry.getId(),
+              entry.getFarmerId(),
+              "",
+              entry.getWorkDate(),
+              entry.getLocation(),
+              0,
+              BigDecimal.ZERO));
+    }
+
+    // Collect distinct farmer IDs from the current page.
+    List<Long> farmerIds =
+        entries.getContent().stream().map(WorkEntryEntity::getFarmerId).distinct().toList();
+
+    // Fetch all farmers in one query.
+    List<FarmerEntity> farmers = farmerRepository.findAllByBusinessIdAndIdIn(businessId, farmerIds);
+
+    Map<Long, FarmerEntity> farmerMap = new HashMap<>();
+
+    for (FarmerEntity farmer : farmers) {
+      farmerMap.put(farmer.getId(), farmer);
+    }
+
+    // Collect customer IDs.
+    List<Long> customerIds = farmers.stream().map(FarmerEntity::getCustomerId).distinct().toList();
+
+    // Fetch all customers in one query.
+    List<CustomerEntity> customers =
+        customerRepository.findAllByBusinessIdAndIdIn(businessId, customerIds);
+
+    Map<Long, String> customerNameMap = new HashMap<>();
+
+    for (CustomerEntity customer : customers) {
+      customerNameMap.put(customer.getId(), customer.getName());
+    }
+
+    // Fetch item counts and totals in one query.
+    List<Long> entryIds = entries.getContent().stream().map(WorkEntryEntity::getId).toList();
+
+    List<WorkEntryItemAggregateProjection> aggregates =
+        workEntryItemRepository.findAggregatesByBusinessIdAndWorkEntryIdIn(businessId, entryIds);
+
+    Map<Long, WorkEntryItemAggregateProjection> aggregateMap = new HashMap<>();
+
+    for (WorkEntryItemAggregateProjection aggregate : aggregates) {
+      aggregateMap.put(aggregate.getWorkEntryId(), aggregate);
+    }
+
+    // Map entries while preserving database ordering and pagination.
+    return entries.map(entry -> {
+      FarmerEntity farmer = farmerMap.get(entry.getFarmerId());
+
+      if (farmer == null) {
+        throw new EntityNotFoundException("Farmer not found for work entry: " + entry.getId());
+      }
+
+      String farmerName = customerNameMap.get(farmer.getCustomerId());
+
+      if (farmerName == null) {
+        throw new EntityNotFoundException(
+            "Customer record not found for farmer: " + farmer.getId());
+      }
+
+      WorkEntryItemAggregateProjection aggregate = aggregateMap.get(entry.getId());
+
+      long itemCount =
+          aggregate == null || aggregate.getItemCount() == null ? 0L : aggregate.getItemCount();
+
+      BigDecimal totalAmount =
+          aggregate == null || aggregate.getTotalAmount() == null
+              ? BigDecimal.ZERO
+              : aggregate.getTotalAmount();
+
+      return new WorkEntrySummaryResponse(
+          entry.getId(),
+          entry.getFarmerId(),
+          farmerName,
+          entry.getWorkDate(),
+          entry.getLocation(),
+          Math.toIntExact(itemCount),
+          totalAmount);
+    });
+  }
+
   private WorkEntryResponse buildResponse(
       WorkEntryEntity entry,
       FarmerEntity farmer,
@@ -272,5 +410,99 @@ public class WorkEntryServiceImpl implements WorkEntryService {
       return null;
     }
     return value.trim();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Page<WorkEntrySummaryResponse> getBusinessWorkEntries(Long businessId, Pageable pageable) {
+
+    businessAccessService.requireBusinessReadAccess(businessId);
+
+    Page<WorkEntryEntity> entries =
+        workEntryRepository.findAllByBusinessIdOrderByWorkDateDescIdDesc(businessId, pageable);
+
+    if (entries.isEmpty()) {
+      return entries.map(entry ->
+          new WorkEntrySummaryResponse(
+              entry.getId(),
+              entry.getFarmerId(),
+              "",
+              entry.getWorkDate(),
+              entry.getLocation(),
+              0,
+              BigDecimal.ZERO));
+    }
+
+    // Collect distinct farmer IDs from this page.
+    List<Long> farmerIds =
+        entries.getContent().stream().map(WorkEntryEntity::getFarmerId).distinct().toList();
+
+    // Fetch all farmers in one query.
+    List<FarmerEntity> farmers = farmerRepository.findAllByBusinessIdAndIdIn(businessId, farmerIds);
+
+    Map<Long, FarmerEntity> farmerMap = new HashMap<>();
+
+    for (FarmerEntity farmer : farmers) {
+      farmerMap.put(farmer.getId(), farmer);
+    }
+
+    // Collect customer IDs belonging to those farmers.
+    List<Long> customerIds = farmers.stream().map(FarmerEntity::getCustomerId).distinct().toList();
+
+    // Fetch all customer records in one query.
+    List<CustomerEntity> customers =
+        customerRepository.findAllByBusinessIdAndIdIn(businessId, customerIds);
+
+    Map<Long, String> customerNameMap = new HashMap<>();
+
+    for (CustomerEntity customer : customers) {
+      customerNameMap.put(customer.getId(), customer.getName());
+    }
+
+    // Fetch item counts and totals for all entries in one query.
+    List<Long> entryIds = entries.getContent().stream().map(WorkEntryEntity::getId).toList();
+
+    List<WorkEntryItemAggregateProjection> aggregates =
+        workEntryItemRepository.findAggregatesByBusinessIdAndWorkEntryIdIn(businessId, entryIds);
+
+    Map<Long, WorkEntryItemAggregateProjection> aggregateMap = new HashMap<>();
+
+    for (WorkEntryItemAggregateProjection aggregate : aggregates) {
+      aggregateMap.put(aggregate.getWorkEntryId(), aggregate);
+    }
+
+    return entries.map(entry -> {
+      FarmerEntity farmer = farmerMap.get(entry.getFarmerId());
+
+      if (farmer == null) {
+        throw new EntityNotFoundException("Farmer not found for work entry: " + entry.getId());
+      }
+
+      String farmerName = customerNameMap.get(farmer.getCustomerId());
+
+      if (farmerName == null) {
+        throw new EntityNotFoundException(
+            "Customer record not found for farmer: " + farmer.getId());
+      }
+
+      WorkEntryItemAggregateProjection aggregate = aggregateMap.get(entry.getId());
+
+      long itemCount =
+          aggregate == null || aggregate.getItemCount() == null ? 0L : aggregate.getItemCount();
+
+      BigDecimal totalAmount =
+          aggregate == null || aggregate.getTotalAmount() == null
+              ? BigDecimal.ZERO
+              : aggregate.getTotalAmount();
+
+      return new WorkEntrySummaryResponse(
+          entry.getId(),
+          entry.getFarmerId(),
+          farmerName,
+          entry.getWorkDate(),
+          entry.getLocation(),
+          Math.toIntExact(itemCount),
+          totalAmount);
+    });
   }
 }

@@ -18,7 +18,7 @@ import com.jkservice.customer.entity.CustomerEntity;
 import com.jkservice.customer.repository.CustomerRepository;
 import com.jkservice.farmer.entity.FarmerEntity;
 import com.jkservice.farmer.repository.FarmerRepository;
-import com.jkservice.logging.audit.service.AuditLogService;
+import com.jkservice.audit.service.AuditLogService;
 import com.jkservice.work.dto.request.WorkEntryItemRequest;
 import com.jkservice.work.dto.request.WorkEntryRequest;
 import com.jkservice.work.dto.response.WorkEntryResponse;
@@ -94,15 +94,13 @@ class WorkEntryServiceImplTest {
     mockCommonCreateDependencies();
 
     when(workEntryRepository.saveAndFlush(any(WorkEntryEntity.class)))
-            .thenAnswer(
-                    invocation -> {
-                      WorkEntryEntity entry = invocation.getArgument(0);
-                      entry.setId(WORK_ENTRY_ID);
-                      return entry;
-                    });
+        .thenAnswer(invocation -> {
+          WorkEntryEntity entry = invocation.getArgument(0);
+          entry.setId(WORK_ENTRY_ID);
+          return entry;
+        });
 
-    WorkEntryResponse response =
-            workEntryService.createWorkEntry(BUSINESS_ID, request);
+    WorkEntryResponse response = workEntryService.createWorkEntry(BUSINESS_ID, request);
 
     assertThat(response).isNotNull();
     assertThat(response.id()).isEqualTo(WORK_ENTRY_ID);
@@ -123,14 +121,14 @@ class WorkEntryServiceImplTest {
     verify(workEntryItemRepository).flush();
 
     verify(auditLogService)
-            .record(
-                    eq(ORGANIZATION_ID),
-                    eq(BUSINESS_ID),
-                    eq(USER_ID),
-                    eq("WORK_ENTRY_CREATED"),
-                    eq("WORK_ENTRY"),
-                    eq(WORK_ENTRY_ID.toString()),
-                    anyMap());
+        .record(
+            eq(ORGANIZATION_ID),
+            eq(BUSINESS_ID),
+            eq(USER_ID),
+            eq("WORK_ENTRY_CREATED"),
+            eq("WORK_ENTRY"),
+            eq(WORK_ENTRY_ID.toString()),
+            anyMap());
   }
 
   @Test
@@ -138,12 +136,11 @@ class WorkEntryServiceImplTest {
     WorkEntryRequest request = validRequest();
 
     doThrow(new AccessDeniedException("Access denied"))
-            .when(businessAccessService)
-            .requireBusinessWriteAccess(BUSINESS_ID);
+        .when(businessAccessService)
+        .requireBusinessWriteAccess(BUSINESS_ID);
 
-    assertThatThrownBy(
-            () -> workEntryService.createWorkEntry(BUSINESS_ID, request))
-            .isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() -> workEntryService.createWorkEntry(BUSINESS_ID, request))
+        .isInstanceOf(AccessDeniedException.class);
 
     verify(businessRepository, never()).findByIdAndActiveTrue(any());
     verify(workEntryRepository, never()).saveAndFlush(any());
@@ -152,13 +149,11 @@ class WorkEntryServiceImplTest {
   @Test
   void createWorkEntry_shouldThrowWhenBusinessDoesNotExist() {
     when(businessAccessService.getCurrentUserId()).thenReturn(USER_ID);
-    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID))
-            .thenReturn(Optional.empty());
+    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(
-            () -> workEntryService.createWorkEntry(BUSINESS_ID, validRequest()))
-            .isInstanceOf(EntityNotFoundException.class)
-            .hasMessage("Active business not found");
+    assertThatThrownBy(() -> workEntryService.createWorkEntry(BUSINESS_ID, validRequest()))
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Active business not found");
 
     verify(workEntryRepository, never()).saveAndFlush(any());
   }
@@ -166,15 +161,13 @@ class WorkEntryServiceImplTest {
   @Test
   void createWorkEntry_shouldThrowWhenFarmerDoesNotExist() {
     when(businessAccessService.getCurrentUserId()).thenReturn(USER_ID);
-    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID))
-            .thenReturn(Optional.of(business));
+    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.of(business));
     when(farmerRepository.findByIdAndBusinessId(FARMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.empty());
+        .thenReturn(Optional.empty());
 
-    assertThatThrownBy(
-            () -> workEntryService.createWorkEntry(BUSINESS_ID, validRequest()))
-            .isInstanceOf(EntityNotFoundException.class)
-            .hasMessage("Farmer not found in this business");
+    assertThatThrownBy(() -> workEntryService.createWorkEntry(BUSINESS_ID, validRequest()))
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Farmer not found in this business");
 
     verify(workEntryRepository, never()).saveAndFlush(any());
   }
@@ -182,30 +175,25 @@ class WorkEntryServiceImplTest {
   @Test
   void createWorkEntry_shouldAcceptWorkItemWithoutSubtype() {
     WorkEntryRequest request =
-            new WorkEntryRequest(
-                    FARMER_ID,
-                    LocalDate.of(2026, 12, 19),
-                    "Wagholi",
-                    "Work completed",
-                    List.of(
-                            new WorkEntryItemRequest(
-                                    "Nangarin",
-                                    null,
-                                    new BigDecimal("12.500"),
-                                    new BigDecimal("2500.00"))));
+        new WorkEntryRequest(
+            FARMER_ID,
+            LocalDate.of(2026, 12, 19),
+            "Wagholi",
+            "Work completed",
+            List.of(
+                new WorkEntryItemRequest(
+                    "Nangarin", null, new BigDecimal("12.500"), new BigDecimal("2500.00"))));
 
     mockCommonCreateDependencies();
 
     when(workEntryRepository.saveAndFlush(any(WorkEntryEntity.class)))
-            .thenAnswer(
-                    invocation -> {
-                      WorkEntryEntity entry = invocation.getArgument(0);
-                      entry.setId(WORK_ENTRY_ID);
-                      return entry;
-                    });
+        .thenAnswer(invocation -> {
+          WorkEntryEntity entry = invocation.getArgument(0);
+          entry.setId(WORK_ENTRY_ID);
+          return entry;
+        });
 
-    WorkEntryResponse response =
-            workEntryService.createWorkEntry(BUSINESS_ID, request);
+    WorkEntryResponse response = workEntryService.createWorkEntry(BUSINESS_ID, request);
 
     assertThat(response.items()).hasSize(1);
     assertThat(response.items().get(0).workType()).isEqualTo("Nangarin");
@@ -214,14 +202,14 @@ class WorkEntryServiceImplTest {
 
     verify(workEntryItemRepository).saveAll(any());
     verify(auditLogService)
-            .record(
-                    eq(ORGANIZATION_ID),
-                    eq(BUSINESS_ID),
-                    eq(USER_ID),
-                    eq("WORK_ENTRY_CREATED"),
-                    eq("WORK_ENTRY"),
-                    eq(WORK_ENTRY_ID.toString()),
-                    anyMap());
+        .record(
+            eq(ORGANIZATION_ID),
+            eq(BUSINESS_ID),
+            eq(USER_ID),
+            eq("WORK_ENTRY_CREATED"),
+            eq("WORK_ENTRY"),
+            eq(WORK_ENTRY_ID.toString()),
+            anyMap());
   }
 
   @Test
@@ -234,34 +222,31 @@ class WorkEntryServiceImplTest {
     entry.setLocation("Wagholi");
 
     PageRequest pageable = PageRequest.of(0, 10);
-    Page<WorkEntryEntity> entryPage =
-            new PageImpl<>(List.of(entry), pageable, 1);
+    Page<WorkEntryEntity> entryPage = new PageImpl<>(List.of(entry), pageable, 1);
 
     WorkEntryItemAggregateProjection aggregate =
-            org.mockito.Mockito.mock(WorkEntryItemAggregateProjection.class);
+        org.mockito.Mockito.mock(WorkEntryItemAggregateProjection.class);
 
     when(aggregate.getWorkEntryId()).thenReturn(WORK_ENTRY_ID);
     when(aggregate.getItemCount()).thenReturn(2L);
     when(aggregate.getTotalAmount()).thenReturn(new BigDecimal("4500.00"));
 
     when(farmerRepository.findByIdAndBusinessId(FARMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(farmer));
+        .thenReturn(Optional.of(farmer));
 
-    when(
-            workEntryRepository.findAllByBusinessIdAndFarmerIdOrderByWorkDateDescIdDesc(
-                    BUSINESS_ID, FARMER_ID, pageable))
-            .thenReturn(entryPage);
+    when(workEntryRepository.findAllByBusinessIdAndFarmerIdOrderByWorkDateDescIdDesc(
+            BUSINESS_ID, FARMER_ID, pageable))
+        .thenReturn(entryPage);
 
-    when(
-            workEntryItemRepository.findAggregatesByBusinessIdAndWorkEntryIdIn(
-                    eq(BUSINESS_ID), anyCollection()))
-            .thenReturn(List.of(aggregate));
+    when(workEntryItemRepository.findAggregatesByBusinessIdAndWorkEntryIdIn(
+            eq(BUSINESS_ID), anyCollection()))
+        .thenReturn(List.of(aggregate));
 
     when(customerRepository.findByIdAndBusinessId(CUSTOMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(customer));
+        .thenReturn(Optional.of(customer));
 
     Page<WorkEntrySummaryResponse> result =
-            workEntryService.getFarmerWorkHistory(BUSINESS_ID, FARMER_ID, pageable);
+        workEntryService.getFarmerWorkHistory(BUSINESS_ID, FARMER_ID, pageable);
 
     assertThat(result.getContent()).hasSize(1);
 
@@ -279,23 +264,21 @@ class WorkEntryServiceImplTest {
     PageRequest pageable = PageRequest.of(0, 10);
 
     when(farmerRepository.findByIdAndBusinessId(FARMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(farmer));
+        .thenReturn(Optional.of(farmer));
 
-    when(
-            workEntryRepository.findAllByBusinessIdAndFarmerIdOrderByWorkDateDescIdDesc(
-                    BUSINESS_ID, FARMER_ID, pageable))
-            .thenReturn(new PageImpl<>(List.of(), pageable, 0));
+    when(workEntryRepository.findAllByBusinessIdAndFarmerIdOrderByWorkDateDescIdDesc(
+            BUSINESS_ID, FARMER_ID, pageable))
+        .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
     Page<WorkEntrySummaryResponse> result =
-            workEntryService.getFarmerWorkHistory(BUSINESS_ID, FARMER_ID, pageable);
+        workEntryService.getFarmerWorkHistory(BUSINESS_ID, FARMER_ID, pageable);
 
     assertThat(result).isEmpty();
 
     verify(workEntryItemRepository, never())
-            .findAggregatesByBusinessIdAndWorkEntryIdIn(any(), anyCollection());
+        .findAggregatesByBusinessIdAndWorkEntryIdIn(any(), anyCollection());
 
-    verify(customerRepository, never())
-            .findByIdAndBusinessId(any(), any());
+    verify(customerRepository, never()).findByIdAndBusinessId(any(), any());
   }
 
   @Test
@@ -318,23 +301,21 @@ class WorkEntryServiceImplTest {
     item.setAmount(new BigDecimal("2500.00"));
 
     when(farmerRepository.findByIdAndBusinessId(FARMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(farmer));
+        .thenReturn(Optional.of(farmer));
 
     when(customerRepository.findByIdAndBusinessId(CUSTOMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(customer));
+        .thenReturn(Optional.of(customer));
 
-    when(
-            workEntryRepository.findByIdAndBusinessIdAndFarmerId(
-                    WORK_ENTRY_ID, BUSINESS_ID, FARMER_ID))
-            .thenReturn(Optional.of(entry));
+    when(workEntryRepository.findByIdAndBusinessIdAndFarmerId(
+            WORK_ENTRY_ID, BUSINESS_ID, FARMER_ID))
+        .thenReturn(Optional.of(entry));
 
-    when(
-            workEntryItemRepository.findAllByWorkEntryIdAndBusinessIdOrderByLineNumberAsc(
-                    WORK_ENTRY_ID, BUSINESS_ID))
-            .thenReturn(List.of(item));
+    when(workEntryItemRepository.findAllByWorkEntryIdAndBusinessIdOrderByLineNumberAsc(
+            WORK_ENTRY_ID, BUSINESS_ID))
+        .thenReturn(List.of(item));
 
     WorkEntryResponse response =
-            workEntryService.getWorkEntry(BUSINESS_ID, FARMER_ID, WORK_ENTRY_ID);
+        workEntryService.getWorkEntry(BUSINESS_ID, FARMER_ID, WORK_ENTRY_ID);
 
     assertThat(response.id()).isEqualTo(WORK_ENTRY_ID);
     assertThat(response.farmerName()).isEqualTo("Ramesh Patil");
@@ -342,10 +323,8 @@ class WorkEntryServiceImplTest {
 
     assertThat(response.items().get(0).workType()).isEqualTo("Nangarin");
     assertThat(response.items().get(0).workSubtype()).isEqualTo("Tractor Work");
-    assertThat(response.items().get(0).totalWork())
-            .isEqualByComparingTo("12.500");
-    assertThat(response.items().get(0).amount())
-            .isEqualByComparingTo("2500.00");
+    assertThat(response.items().get(0).totalWork()).isEqualByComparingTo("12.500");
+    assertThat(response.items().get(0).amount()).isEqualByComparingTo("2500.00");
 
     assertThat(response.totalAmount()).isEqualByComparingTo("2500.00");
   }
@@ -353,56 +332,216 @@ class WorkEntryServiceImplTest {
   @Test
   void getWorkEntry_shouldThrowWhenEntryDoesNotBelongToFarmer() {
     when(farmerRepository.findByIdAndBusinessId(FARMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(farmer));
+        .thenReturn(Optional.of(farmer));
 
     when(customerRepository.findByIdAndBusinessId(CUSTOMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(customer));
+        .thenReturn(Optional.of(customer));
 
-    when(
-            workEntryRepository.findByIdAndBusinessIdAndFarmerId(
-                    WORK_ENTRY_ID, BUSINESS_ID, FARMER_ID))
-            .thenReturn(Optional.empty());
+    when(workEntryRepository.findByIdAndBusinessIdAndFarmerId(
+            WORK_ENTRY_ID, BUSINESS_ID, FARMER_ID))
+        .thenReturn(Optional.empty());
 
-    assertThatThrownBy(
-            () ->
-                    workEntryService.getWorkEntry(
-                            BUSINESS_ID, FARMER_ID, WORK_ENTRY_ID))
-            .isInstanceOf(EntityNotFoundException.class)
-            .hasMessage("Work entry not found");
+    assertThatThrownBy(() -> workEntryService.getWorkEntry(BUSINESS_ID, FARMER_ID, WORK_ENTRY_ID))
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Work entry not found");
 
     verify(workEntryItemRepository, never())
-            .findAllByWorkEntryIdAndBusinessIdOrderByLineNumberAsc(any(), any());
+        .findAllByWorkEntryIdAndBusinessIdOrderByLineNumberAsc(any(), any());
   }
 
   private void mockCommonCreateDependencies() {
     when(businessAccessService.getCurrentUserId()).thenReturn(USER_ID);
 
-    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID))
-            .thenReturn(Optional.of(business));
+    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.of(business));
 
     when(farmerRepository.findByIdAndBusinessId(FARMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(farmer));
+        .thenReturn(Optional.of(farmer));
 
     when(customerRepository.findByIdAndBusinessId(CUSTOMER_ID, BUSINESS_ID))
-            .thenReturn(Optional.of(customer));
+        .thenReturn(Optional.of(customer));
   }
 
   private WorkEntryRequest validRequest() {
     return new WorkEntryRequest(
-            FARMER_ID,
-            LocalDate.of(2026, 12, 19),
-            "Wagholi",
-            "Work completed",
-            List.of(
-                    new WorkEntryItemRequest(
-                            "Nangarin",
-                            "Tractor Work",
-                            new BigDecimal("12.500"),
-                            new BigDecimal("2500.00")),
-                    new WorkEntryItemRequest(
-                            "Trip",
-                            "Tractor",
-                            new BigDecimal("10.000"),
-                            new BigDecimal("2000.00"))));
+        FARMER_ID,
+        LocalDate.of(2026, 12, 19),
+        "Wagholi",
+        "Work completed",
+        List.of(
+            new WorkEntryItemRequest(
+                "Nangarin", "Tractor Work", new BigDecimal("12.500"), new BigDecimal("2500.00")),
+            new WorkEntryItemRequest(
+                "Trip", "Tractor", new BigDecimal("10.000"), new BigDecimal("2000.00"))));
+  }
+
+  @Test
+  void getBusinessWorkEntries_shouldReturnEntriesForMultipleFarmers() {
+    Long secondFarmerId = 21L;
+    Long secondCustomerId = 31L;
+    Long secondEntryId = 61L;
+
+    FarmerEntity secondFarmer = new FarmerEntity();
+    secondFarmer.setId(secondFarmerId);
+    secondFarmer.setBusinessId(BUSINESS_ID);
+    secondFarmer.setCustomerId(secondCustomerId);
+
+    CustomerEntity secondCustomer = new CustomerEntity();
+    secondCustomer.setId(secondCustomerId);
+    secondCustomer.setBusinessId(BUSINESS_ID);
+    secondCustomer.setName("Suresh Jadhav");
+
+    WorkEntryEntity firstEntry = new WorkEntryEntity();
+    firstEntry.setId(WORK_ENTRY_ID);
+    firstEntry.setBusinessId(BUSINESS_ID);
+    firstEntry.setFarmerId(FARMER_ID);
+    firstEntry.setWorkDate(LocalDate.of(2026, 12, 19));
+    firstEntry.setLocation("Wagholi");
+
+    WorkEntryEntity secondEntry = new WorkEntryEntity();
+    secondEntry.setId(secondEntryId);
+    secondEntry.setBusinessId(BUSINESS_ID);
+    secondEntry.setFarmerId(secondFarmerId);
+    secondEntry.setWorkDate(LocalDate.of(2026, 12, 18));
+    secondEntry.setLocation("Lohegaon");
+
+    PageRequest pageable = PageRequest.of(0, 10);
+    Page<WorkEntryEntity> entryPage = new PageImpl<>(List.of(firstEntry, secondEntry), pageable, 2);
+
+    WorkEntryItemAggregateProjection firstAggregate =
+        org.mockito.Mockito.mock(WorkEntryItemAggregateProjection.class);
+
+    when(firstAggregate.getWorkEntryId()).thenReturn(WORK_ENTRY_ID);
+    when(firstAggregate.getItemCount()).thenReturn(2L);
+    when(firstAggregate.getTotalAmount()).thenReturn(new BigDecimal("4500.00"));
+
+    WorkEntryItemAggregateProjection secondAggregate =
+        org.mockito.Mockito.mock(WorkEntryItemAggregateProjection.class);
+
+    when(secondAggregate.getWorkEntryId()).thenReturn(secondEntryId);
+    when(secondAggregate.getItemCount()).thenReturn(1L);
+    when(secondAggregate.getTotalAmount()).thenReturn(new BigDecimal("2500.00"));
+
+    when(workEntryRepository.findAllByBusinessIdOrderByWorkDateDescIdDesc(BUSINESS_ID, pageable))
+        .thenReturn(entryPage);
+
+    when(farmerRepository.findAllByBusinessIdAndIdIn(eq(BUSINESS_ID), anyCollection()))
+        .thenReturn(List.of(farmer, secondFarmer));
+
+    when(customerRepository.findAllByBusinessIdAndIdIn(eq(BUSINESS_ID), anyCollection()))
+        .thenReturn(List.of(customer, secondCustomer));
+
+    when(workEntryItemRepository.findAggregatesByBusinessIdAndWorkEntryIdIn(
+            eq(BUSINESS_ID), anyCollection()))
+        .thenReturn(List.of(firstAggregate, secondAggregate));
+
+    Page<WorkEntrySummaryResponse> result =
+        workEntryService.getBusinessWorkEntries(BUSINESS_ID, pageable);
+
+    assertThat(result.getTotalElements()).isEqualTo(2);
+    assertThat(result.getContent()).hasSize(2);
+
+    WorkEntrySummaryResponse first = result.getContent().get(0);
+    assertThat(first.id()).isEqualTo(WORK_ENTRY_ID);
+    assertThat(first.farmerId()).isEqualTo(FARMER_ID);
+    assertThat(first.farmerName()).isEqualTo("Ramesh Patil");
+    assertThat(first.itemCount()).isEqualTo(2);
+    assertThat(first.totalAmount()).isEqualByComparingTo("4500.00");
+
+    WorkEntrySummaryResponse second = result.getContent().get(1);
+    assertThat(second.id()).isEqualTo(secondEntryId);
+    assertThat(second.farmerId()).isEqualTo(secondFarmerId);
+    assertThat(second.farmerName()).isEqualTo("Suresh Jadhav");
+    assertThat(second.itemCount()).isEqualTo(1);
+    assertThat(second.totalAmount()).isEqualByComparingTo("2500.00");
+
+    verify(farmerRepository).findAllByBusinessIdAndIdIn(eq(BUSINESS_ID), anyCollection());
+
+    verify(customerRepository).findAllByBusinessIdAndIdIn(eq(BUSINESS_ID), anyCollection());
+
+    verify(workEntryItemRepository)
+        .findAggregatesByBusinessIdAndWorkEntryIdIn(eq(BUSINESS_ID), anyCollection());
+  }
+
+  @Test
+  void getBusinessWorkEntries_shouldReturnEmptyPageWhenNoEntriesExist() {
+    PageRequest pageable = PageRequest.of(0, 10);
+
+    when(workEntryRepository.findAllByBusinessIdOrderByWorkDateDescIdDesc(BUSINESS_ID, pageable))
+        .thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+    Page<WorkEntrySummaryResponse> result =
+        workEntryService.getBusinessWorkEntries(BUSINESS_ID, pageable);
+
+    assertThat(result).isEmpty();
+
+    verify(farmerRepository, never()).findAllByBusinessIdAndIdIn(any(), anyCollection());
+
+    verify(customerRepository, never()).findAllByBusinessIdAndIdIn(any(), anyCollection());
+
+    verify(workEntryItemRepository, never())
+        .findAggregatesByBusinessIdAndWorkEntryIdIn(any(), anyCollection());
+  }
+
+  @Test
+  void getBusinessWorkEntries_shouldRejectWhenReadAccessIsDenied() {
+    PageRequest pageable = PageRequest.of(0, 10);
+
+    doThrow(new AccessDeniedException("Access denied"))
+        .when(businessAccessService)
+        .requireBusinessReadAccess(BUSINESS_ID);
+
+    assertThatThrownBy(() -> workEntryService.getBusinessWorkEntries(BUSINESS_ID, pageable))
+        .isInstanceOf(AccessDeniedException.class);
+
+    verify(workEntryRepository, never()).findAllByBusinessIdOrderByWorkDateDescIdDesc(any(), any());
+  }
+
+  @Test
+  void getBusinessWorkEntries_shouldThrowWhenFarmerRecordIsMissing() {
+    WorkEntryEntity entry = new WorkEntryEntity();
+    entry.setId(WORK_ENTRY_ID);
+    entry.setBusinessId(BUSINESS_ID);
+    entry.setFarmerId(FARMER_ID);
+    entry.setWorkDate(LocalDate.of(2026, 12, 19));
+
+    PageRequest pageable = PageRequest.of(0, 10);
+
+    when(workEntryRepository.findAllByBusinessIdOrderByWorkDateDescIdDesc(BUSINESS_ID, pageable))
+        .thenReturn(new PageImpl<>(List.of(entry), pageable, 1));
+
+    when(farmerRepository.findAllByBusinessIdAndIdIn(eq(BUSINESS_ID), anyCollection()))
+        .thenReturn(List.of());
+
+    assertThatThrownBy(() -> workEntryService.getBusinessWorkEntries(BUSINESS_ID, pageable))
+        .isInstanceOf(EntityNotFoundException.class)
+        .hasMessage("Farmer not found for work entry: " + WORK_ENTRY_ID);
+  }
+
+  @Test
+  void getBusinessWorkEntries_shouldThrowWhenCustomerRecordIsMissing() {
+    WorkEntryEntity entry = new WorkEntryEntity();
+    entry.setId(WORK_ENTRY_ID);
+    entry.setBusinessId(BUSINESS_ID);
+    entry.setFarmerId(FARMER_ID);
+    entry.setWorkDate(LocalDate.of(2026, 12, 19));
+
+    PageRequest pageable = PageRequest.of(0, 10);
+
+    when(workEntryRepository.findAllByBusinessIdOrderByWorkDateDescIdDesc(
+            BUSINESS_ID, pageable))
+            .thenReturn(new PageImpl<>(List.of(entry), pageable, 1));
+
+    when(farmerRepository.findAllByBusinessIdAndIdIn(
+            eq(BUSINESS_ID), anyCollection()))
+            .thenReturn(List.of(farmer));
+
+    when(customerRepository.findAllByBusinessIdAndIdIn(
+            eq(BUSINESS_ID), anyCollection()))
+            .thenReturn(List.of());
+
+    assertThatThrownBy(
+            () -> workEntryService.getBusinessWorkEntries(BUSINESS_ID, pageable))
+            .isInstanceOf(EntityNotFoundException.class)
+            .hasMessage("Customer record not found for farmer: " + FARMER_ID);
   }
 }

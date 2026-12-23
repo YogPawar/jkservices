@@ -5,20 +5,29 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 
 import FarmerForm from "../components/FarmerForm";
 import { createFarmer } from "../api/farmerService";
-import appConfig from "../../../app/appConfig";
+import { useAuth } from "../../auth/context/AuthContext";
+import { Alert } from "@mui/material";
 
 export default function AddFarmerPage() {
   const navigate = useNavigate();
-
+  const { activeBusinessId, activeBusiness, businesses, isInitializing } =
+    useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
   async function handleSubmit(farmerData) {
+    if (!activeBusinessId) {
+      setSubmitError(
+        "No active business selected. Please select a business and try again.",
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitError("");
 
     try {
-      const response = await createFarmer(appConfig.businessId, farmerData);
+      const response = await createFarmer(activeBusinessId, farmerData);
 
       if (!response.success) {
         throw new Error(response.message || "Unable to create farmer");
@@ -46,6 +55,14 @@ export default function AddFarmerPage() {
 
   return (
     <Box>
+      <Alert severity="info" sx={{ mb: 2 }}>
+        {JSON.stringify({
+          isInitializing,
+          activeBusinessId,
+          activeBusiness,
+          businessCount: businesses.length,
+        })}
+      </Alert>
       <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 3 }}>
         <Button
           variant="outlined"
@@ -70,7 +87,7 @@ export default function AddFarmerPage() {
       <FarmerForm
         onSubmit={handleSubmit}
         onCancel={() => navigate("/farmers")}
-        isSubmitting={isSubmitting}
+        isSubmitting={isSubmitting || !activeBusinessId}
         submitError={submitError}
         submitLabel="Save Farmer"
       />

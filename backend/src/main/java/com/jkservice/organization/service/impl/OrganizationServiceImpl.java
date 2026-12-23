@@ -4,7 +4,7 @@ import com.jkservice.user.entity.UserEntity;
 import com.jkservice.user.repository.UserRepository;
 import com.jkservice.common.exception.DuplicateResourceException;
 import com.jkservice.common.exception.ResourceNotFoundException;
-import com.jkservice.logging.audit.service.AuditLogService;
+import com.jkservice.audit.service.AuditLogService;
 import com.jkservice.organization.dto.request.CreateOrganizationRequest;
 import com.jkservice.organization.dto.request.JoinOrganizationRequest;
 import com.jkservice.organization.dto.request.UpdateOrganizationRequest;

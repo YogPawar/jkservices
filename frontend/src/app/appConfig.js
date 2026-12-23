@@ -1,9 +1,9 @@
 /**
- * Temporary development configuration.
- * Replace with authenticated business context when User/Business modules are implemented.
+ * Application-wide static configuration.
+ *
+ * Dynamic user and business information must come from
+ * authenticated application context.
  */
-const appConfig = {
-  businessId: 1,
-};
+const appConfig = {};
 
 export default appConfig;

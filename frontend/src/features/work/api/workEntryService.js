@@ -17,6 +17,49 @@ export async function createWorkEntry(businessId, request) {
   return response.data;
 }
 
+export async function getBusinessWorkEntries(
+  businessId,
+  page = 0,
+  size = 20,
+  filters = {},
+) {
+  validateId(businessId, "Business ID");
+
+  const params = {
+    page,
+    size,
+  };
+
+  if (filters.search?.trim()) {
+    params.search = filters.search.trim();
+  }
+
+  if (filters.fromDate) {
+    params.fromDate = filters.fromDate;
+  }
+
+  if (filters.toDate) {
+    params.toDate = filters.toDate;
+  }
+
+  if (filters.minAmount !== "" && filters.minAmount != null) {
+    params.minAmount = filters.minAmount;
+  }
+
+  if (filters.maxAmount !== "" && filters.maxAmount != null) {
+    params.maxAmount = filters.maxAmount;
+  }
+
+  params.sortBy = filters.sortBy || "DATE_DESC";
+
+  const response = await api.get(
+    `/businesses/${encodeURIComponent(businessId)}/work-entries`,
+    { params },
+  );
+
+  return response.data;
+}
+
 export async function getFarmerWorkHistory(
   businessId,
   farmerId,

@@ -226,4 +226,15 @@ public class GlobalExceptionHandler {
 
     return ResponseEntity.status(ex.getStatusCode()).body(problemDetail);
   }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  public ResponseEntity<ProblemDetail> handleIllegalArgument(
+      IllegalArgumentException ex, HttpServletRequest request) {
+
+    return buildErrorResponse(
+        HttpStatus.BAD_REQUEST,
+        ApiErrorCode.BUSINESS_RULE_VIOLATION,
+        ex.getMessage(),
+        request.getRequestURI());
+  }
 }

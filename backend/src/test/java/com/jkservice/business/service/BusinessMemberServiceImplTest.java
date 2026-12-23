@@ -15,7 +15,7 @@ import com.jkservice.business.repository.BusinessMemberRepository;
 import com.jkservice.business.repository.BusinessRepository;
 import com.jkservice.common.exception.DuplicateResourceException;
 import com.jkservice.common.exception.ResourceNotFoundException;
-import com.jkservice.logging.audit.service.AuditLogService;
+import com.jkservice.audit.service.AuditLogService;
 import com.jkservice.organization.entity.OrganizationMemberEntity;
 import com.jkservice.organization.enums.OrganizationMembershipStatus;
 import com.jkservice.organization.repository.OrganizationMemberRepository;
