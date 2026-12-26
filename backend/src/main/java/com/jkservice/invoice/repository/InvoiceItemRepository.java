@@ -47,12 +47,12 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItemEntity, 
   @Query(
       """
       SELECT CASE WHEN COUNT(ii) > 0 THEN TRUE ELSE FALSE END
-      FROM InvoiceItemEntity ii
-      JOIN InvoiceEntity i ON i.id = ii.invoiceId
-      WHERE ii.workEntryItemId = :workEntryItemId
-        AND ii.businessId = :businessId
-        AND ii.invoiceId <> :invoiceId
-        AND i.status <> 'CANCELLED'
+          FROM InvoiceItemEntity ii
+          JOIN InvoiceEntity i ON i.id = ii.invoiceId
+          WHERE ii.workEntryItemId = :workEntryItemId
+            AND ii.businessId = :businessId
+            AND ii.invoiceId <> :invoiceId
+            AND i.status <> 'CANCELLED'
       """)
   boolean existsActiveInvoiceForWorkEntryItemExcludingInvoice(
       @Param("workEntryItemId") Long workEntryItemId,

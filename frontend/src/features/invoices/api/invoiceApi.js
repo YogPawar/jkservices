@@ -106,6 +106,31 @@ const invoiceApi = {
 
     return response.data?.data ?? response.data;
   },
+
+  async cancelInvoice(businessId, invoiceId, reason) {
+    if (!businessId || Number(businessId) <= 0) {
+      throw new Error("A valid business ID is required.");
+    }
+
+    if (!invoiceId || Number(invoiceId) <= 0) {
+      throw new Error("A valid invoice ID is required.");
+    }
+
+    const normalizedReason = typeof reason === "string" ? reason.trim() : "";
+
+    if (normalizedReason.length > 1000) {
+      throw new Error("Cancellation reason cannot exceed 1000 characters.");
+    }
+
+    const response = await apiClient.patch(
+      `/businesses/${businessId}/invoices/${invoiceId}/cancel`,
+      {
+        reason: normalizedReason || null,
+      },
+    );
+
+    return response.data?.data ?? response.data;
+  },
 };
 
 export default invoiceApi;

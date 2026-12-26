@@ -18,11 +18,9 @@ const InvoiceActions = ({
 
   const isDraft = invoice.status === INVOICE_STATUS.DRAFT;
 
-  const isCancellable = [
-    INVOICE_STATUS.DRAFT,
-    INVOICE_STATUS.ISSUED,
-    INVOICE_STATUS.PARTIALLY_PAID,
-  ].includes(invoice.status);
+  const isCancellable = [INVOICE_STATUS.DRAFT, INVOICE_STATUS.ISSUED].includes(
+    invoice.status,
+  );
 
   const handlePrint = () => {
     if (typeof onPrint === "function") {

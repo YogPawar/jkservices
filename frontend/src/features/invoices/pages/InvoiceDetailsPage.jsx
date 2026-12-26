@@ -1,12 +1,19 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
   Container,
-  Typography,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Snackbar,
+  TextField,
 } from "@mui/material";
 
 import { useAuth } from "../../auth/context/AuthContext";
@@ -16,12 +23,18 @@ import InvoiceActions from "../components/InvoiceActions";
 import InvoiceDetailsHeader from "../components/InvoiceDetailsHeader";
 import InvoicePreview from "../components/InvoicePreview";
 import useInvoiceDetails from "../hooks/useInvoiceDetails";
-
+import { INVOICE_STATUS } from "../constants/invoiceConstants";
 const InvoiceDetailsPage = () => {
   const navigate = useNavigate();
   const { invoiceId } = useParams();
 
   const { activeBusinessId, activeBusiness } = useAuth();
+
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancellationReason, setCancellationReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   const loadInvoice = useCallback(
     (id) => {
@@ -57,6 +70,64 @@ const InvoiceDetailsPage = () => {
     fetchInvoice();
   }, [fetchInvoice]);
 
+  const handleOpenCancelDialog = useCallback(() => {
+    setCancellationReason("");
+    setCancelError("");
+    setCancelDialogOpen(true);
+  }, []);
+
+  const handleCloseCancelDialog = useCallback(() => {
+    if (cancelling) return;
+
+    setCancelDialogOpen(false);
+    setCancellationReason("");
+    setCancelError("");
+  }, [cancelling]);
+
+  const handleCancelInvoice = useCallback(async () => {
+    if (
+      ![INVOICE_STATUS.DRAFT, INVOICE_STATUS.ISSUED].includes(invoice?.status)
+    ) {
+      setCancelError("Only draft or issued invoices can be cancelled.");
+      return;
+    }
+    if (!activeBusinessId || !invoice?.id) {
+      setCancelError("Business or invoice information is missing.");
+      return;
+    }
+
+    if (cancellationReason.length > 1000) {
+      setCancelError("Reason cannot exceed 1000 characters.");
+      return;
+    }
+
+    try {
+      setCancelling(true);
+      setCancelError("");
+
+      await invoiceApi.cancelInvoice(
+        activeBusinessId,
+        invoice.id,
+        cancellationReason,
+      );
+
+      setCancelDialogOpen(false);
+      setCancellationReason("");
+      setSuccessMessage("Invoice cancelled successfully.");
+
+      await fetchInvoice();
+    } catch (err) {
+      setCancelError(
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          err.message ||
+          "Unable to cancel invoice.",
+      );
+    } finally {
+      setCancelling(false);
+    }
+  }, [activeBusinessId, invoice, cancellationReason, fetchInvoice]);
+
   if (loading) {
     return (
       <Container maxWidth="xl" sx={{ py: 6 }}>
@@ -73,18 +144,9 @@ const InvoiceDetailsPage = () => {
         <Alert
           severity="error"
           action={
-            <button
-              type="button"
-              onClick={handleRetry}
-              style={{
-                border: 0,
-                background: "transparent",
-                cursor: "pointer",
-                fontWeight: 600,
-              }}
-            >
+            <Button color="inherit" size="small" onClick={handleRetry}>
               Retry
-            </button>
+            </Button>
           }
         >
           {error}
@@ -130,6 +192,8 @@ const InvoiceDetailsPage = () => {
         onBack={handleBack}
         onEdit={handleEdit}
         onPrint={handlePrint}
+        onCancel={handleOpenCancelDialog}
+        loading={cancelling}
       />
 
       <InvoicePreview
@@ -138,6 +202,78 @@ const InvoiceDetailsPage = () => {
           activeBusiness?.businessName || activeBusiness?.name || ""
         }
       />
+
+      {/* Cancel Invoice Confirmation */}
+      <Dialog
+        open={cancelDialogOpen}
+        onClose={handleCloseCancelDialog}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Cancel Invoice</DialogTitle>
+
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>
+            Are you sure you want to cancel invoice{" "}
+            <strong>{invoice.invoiceNumber}</strong>? This action cannot be
+            undone.
+          </DialogContentText>
+
+          {cancelError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {cancelError}
+            </Alert>
+          )}
+
+          <TextField
+            label="Cancellation Reason (Optional)"
+            placeholder="Enter reason for cancellation"
+            value={cancellationReason}
+            onChange={(event) => setCancellationReason(event.target.value)}
+            multiline
+            rows={3}
+            fullWidth
+            inputProps={{ maxLength: 1000 }}
+            helperText={`${cancellationReason.length}/1000 characters`}
+            disabled={cancelling}
+          />
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={handleCloseCancelDialog} disabled={cancelling}>
+            Keep Invoice
+          </Button>
+
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleCancelInvoice}
+            disabled={cancelling || cancellationReason.length > 1000}
+            startIcon={
+              cancelling ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : undefined
+            }
+          >
+            {cancelling ? "Cancelling..." : "Confirm Cancellation"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={Boolean(successMessage)}
+        autoHideDuration={4000}
+        onClose={() => setSuccessMessage("")}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          severity="success"
+          variant="filled"
+          onClose={() => setSuccessMessage("")}
+        >
+          {successMessage}
+        </Alert>
+      </Snackbar>
     </Container>
   );
 };

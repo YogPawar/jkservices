@@ -121,4 +121,13 @@ public class InvoiceEntity {
 
   @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
   private LocalDateTime updatedAt;
+
+  @Column(name = "cancelled_at")
+  private LocalDateTime cancelledAt;
+
+  @Column(name = "cancelled_by")
+  private Long cancelledBy;
+
+  @Column(name = "cancellation_reason", length = 1000)
+  private String cancellationReason;
 }

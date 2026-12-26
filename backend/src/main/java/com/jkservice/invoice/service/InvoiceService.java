@@ -19,4 +19,6 @@ public interface InvoiceService {
 
   Page<InvoiceResponse> getInvoices(
       Long businessId, Long customerId, String status, Pageable pageable);
+
+  InvoiceResponse cancelInvoice(Long businessId, Long invoiceId, String reason);
 }

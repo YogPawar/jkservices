@@ -28,6 +28,7 @@ import com.jkservice.work.repository.WorkEntryRepository;
 import jakarta.persistence.EntityNotFoundException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -851,5 +852,70 @@ public class InvoiceServiceImpl implements InvoiceService {
 
       return toResponse(invoice, items, paidAmount, outstandingAmount);
     });
+  }
+
+  @Override
+  @Transactional
+  public InvoiceResponse cancelInvoice(Long businessId, Long invoiceId, String reason) {
+
+    businessAccessService.requireBusinessWriteAccess(businessId);
+
+    Long actorUserId = businessAccessService.getCurrentUserId();
+
+    BusinessEntity business =
+        businessRepository
+            .findByIdAndActiveTrue(businessId)
+            .orElseThrow(() -> new EntityNotFoundException("Active business not found"));
+
+    InvoiceEntity invoice =
+        invoiceRepository
+            .findByIdAndBusinessId(invoiceId, businessId)
+            .orElseThrow(
+                () -> new EntityNotFoundException("Invoice not found with ID: " + invoiceId));
+
+    String currentStatus = invoice.getStatus();
+
+    if (!InvoiceStatus.DRAFT.name().equals(currentStatus)
+        && !InvoiceStatus.ISSUED.name().equals(currentStatus)) {
+      throw new IllegalStateException("Only draft or issued invoices can be cancelled");
+    }
+
+    String normalizedReason = reason == null ? null : reason.trim();
+
+    if (normalizedReason != null && normalizedReason.isBlank()) {
+      normalizedReason = null;
+    }
+
+    if (normalizedReason != null && normalizedReason.length() > 1000) {
+      throw new IllegalArgumentException("Cancellation reason cannot exceed 1000 characters");
+    }
+
+    invoice.setStatus(InvoiceStatus.CANCELLED.name());
+    invoice.setCancelledAt(LocalDateTime.now());
+    invoice.setCancelledBy(actorUserId);
+    invoice.setCancellationReason(normalizedReason);
+
+    InvoiceEntity savedInvoice = invoiceRepository.save(invoice);
+
+    List<InvoiceItemEntity> invoiceItems =
+        invoiceItemRepository.findAllByInvoiceIdOrderByLineNumberAsc(invoiceId);
+
+    Map<String, Object> auditDetails = new HashMap<>();
+    auditDetails.put("invoiceNumber", savedInvoice.getInvoiceNumber());
+    auditDetails.put("previousStatus", currentStatus);
+    auditDetails.put("newStatus", InvoiceStatus.CANCELLED.name());
+    auditDetails.put("reason", normalizedReason);
+    auditDetails.put("itemCount", invoiceItems.size());
+
+    auditLogService.record(
+        business.getOrganizationId(),
+        businessId,
+        actorUserId,
+        "INVOICE_CANCELLED",
+        "INVOICE",
+        savedInvoice.getId().toString(),
+        auditDetails);
+
+    return toResponse(savedInvoice, invoiceItems, ZERO, savedInvoice.getTotalAmount());
   }
 }

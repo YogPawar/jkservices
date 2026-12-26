@@ -1,5 +1,6 @@
 package com.jkservice.invoice.controller;
 
+import com.jkservice.invoice.dto.request.CancelInvoiceRequest;
 import com.jkservice.invoice.dto.request.CreateInvoiceRequest;
 import com.jkservice.invoice.dto.response.AvailableInvoiceWorkItemResponse;
 import com.jkservice.invoice.dto.response.InvoiceResponse;
@@ -102,5 +103,26 @@ public class InvoiceController {
     Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
 
     return ResponseEntity.ok(invoiceService.getInvoices(businessId, customerId, status, pageable));
+  }
+
+  @PatchMapping("/{invoiceId}/cancel")
+  @Operation(
+      summary = "Cancel an invoice",
+      description =
+          """
+          Cancels a DRAFT or ISSUED invoice.
+          Optionally accepts a cancellation reason.
+          PARTIALLY_PAID and PAID invoices cannot be cancelled directly.
+          """)
+  public ResponseEntity<InvoiceResponse> cancelInvoice(
+      @PathVariable @Positive Long businessId,
+      @PathVariable @Positive Long invoiceId,
+      @Valid @RequestBody(required = false) CancelInvoiceRequest request) {
+
+    String reason = request == null ? null : request.reason();
+
+    InvoiceResponse response = invoiceService.cancelInvoice(businessId, invoiceId, reason);
+
+    return ResponseEntity.ok(response);
   }
 }

@@ -696,7 +696,6 @@ CREATE TABLE event_bookings
 -- Financial records are scoped to a single business.
 -- ============================================================
 
-
 CREATE TABLE invoices
 (
     id                        BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -711,7 +710,7 @@ CREATE TABLE invoices
     billing_period_start      DATE NULL,
     billing_period_end        DATE NULL,
 
-    currency_code VARCHAR(3) NOT NULL,
+    currency_code             VARCHAR(3)     NOT NULL,
     subtotal_amount           DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
     discount_amount           DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
     adjustment_amount         DECIMAL(14, 2) NOT NULL DEFAULT 0.00,
@@ -736,6 +735,11 @@ CREATE TABLE invoices
     customer_phone_snapshot   VARCHAR(20) NULL,
 
     issued_at                 TIMESTAMP NULL,
+
+    -- Invoice cancellation details.
+    cancelled_at              TIMESTAMP NULL,
+    cancelled_by              BIGINT UNSIGNED NULL,
+    cancellation_reason       VARCHAR(1000) NULL,
 
     created_by                BIGINT UNSIGNED NOT NULL,
 
@@ -779,6 +783,8 @@ CREATE TABLE invoices
 
     KEY                       idx_invoices_creator (created_by),
 
+    KEY                       idx_invoices_cancelled_by (cancelled_by),
+
     CONSTRAINT fk_invoices_business
         FOREIGN KEY (business_id)
             REFERENCES businesses (id),
@@ -789,6 +795,10 @@ CREATE TABLE invoices
 
     CONSTRAINT fk_invoices_creator
         FOREIGN KEY (created_by)
+            REFERENCES app_users (id),
+
+    CONSTRAINT fk_invoices_cancelled_by
+        FOREIGN KEY (cancelled_by)
             REFERENCES app_users (id),
 
     CONSTRAINT chk_invoices_amounts
@@ -804,9 +814,11 @@ CREATE TABLE invoices
         CHECK (
             (due_date IS NULL OR due_date >= invoice_date)
                 AND
-            (billing_period_start IS NULL
-                OR billing_period_end IS NULL
-                OR billing_period_end >= billing_period_start)
+            (
+                billing_period_start IS NULL
+                    OR billing_period_end IS NULL
+                    OR billing_period_end >= billing_period_start
+                )
             ),
 
     CONSTRAINT chk_invoices_status
@@ -823,6 +835,7 @@ CREATE TABLE invoices
 ) ENGINE=InnoDB
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci;
+
 
 CREATE TABLE invoice_sequences
 (
@@ -854,26 +867,26 @@ CREATE TABLE invoice_sequences
 
 CREATE TABLE invoice_items
 (
-    id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    id                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 
-    business_id      BIGINT UNSIGNED NOT NULL,
-    customer_id      BIGINT UNSIGNED NOT NULL,
-    invoice_id       BIGINT UNSIGNED NOT NULL,
+    business_id        BIGINT UNSIGNED NOT NULL,
+    customer_id        BIGINT UNSIGNED NOT NULL,
+    invoice_id         BIGINT UNSIGNED NOT NULL,
 
     work_entry_item_id BIGINT UNSIGNED NULL,
-    event_booking_id BIGINT UNSIGNED NULL,
+    event_booking_id   BIGINT UNSIGNED NULL,
 
-    line_number      SMALLINT UNSIGNED NOT NULL,
+    line_number        SMALLINT UNSIGNED NOT NULL,
 
-    description      VARCHAR(500) NOT NULL,
+    description        VARCHAR(500)   NOT NULL,
 
-    work_date        DATE NULL,
-    location         VARCHAR(255) NULL,
+    work_date          DATE NULL,
+    location           VARCHAR(255) NULL,
 
-    quantity         DECIMAL(14, 3) NOT NULL,
-    amount           DECIMAL(14, 2) NOT NULL,
+    quantity           DECIMAL(14, 3) NOT NULL,
+    amount             DECIMAL(14, 2) NOT NULL,
 
-    created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at         TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
 
@@ -886,18 +899,18 @@ CREATE TABLE invoice_items
         event_booking_id
         ),
 
-    KEY idx_invoice_items_invoice (
+    KEY                idx_invoice_items_invoice (
         invoice_id,
         business_id,
         customer_id
     ),
 
-    KEY idx_invoice_items_work_item (
+    KEY                idx_invoice_items_work_item (
         work_entry_item_id,
         business_id
     ),
 
-    KEY idx_invoice_items_booking (
+    KEY                idx_invoice_items_booking (
         event_booking_id,
         business_id,
         customer_id
