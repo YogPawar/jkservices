@@ -1,5 +1,6 @@
 package com.jkservice.common.exception;
 
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -236,5 +238,48 @@ public class GlobalExceptionHandler {
         ApiErrorCode.BUSINESS_RULE_VIOLATION,
         ex.getMessage(),
         request.getRequestURI());
+  }
+
+  @ExceptionHandler(IllegalStateException.class)
+  public ResponseEntity<ProblemDetail> handleIllegalState(
+      IllegalStateException exception, HttpServletRequest request) {
+
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+
+    problem.setTitle("Bad Request");
+    problem.setProperty("errorCode", "INVALID_STATE");
+
+    return ResponseEntity.badRequest().body(problem);
+  }
+
+  @ExceptionHandler(EntityNotFoundException.class)
+  public ResponseEntity<ProblemDetail> handleEntityNotFound(
+      EntityNotFoundException exception, HttpServletRequest request) {
+
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+
+    problem.setTitle("Not Found");
+    problem.setProperty("errorCode", "RESOURCE_NOT_FOUND");
+
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+  }
+
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<ProblemDetail> handleAccessDenied(
+      AccessDeniedException ex, HttpServletRequest request) {
+
+    log.warn("Access denied | method={} | path={}", request.getMethod(), request.getRequestURI());
+
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.FORBIDDEN, "You do not have permission to perform this action");
+
+    problem.setTitle("Forbidden");
+    problem.setInstance(URI.create(request.getRequestURI()));
+    problem.setProperty("errorCode", "FORBIDDEN");
+
+    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
   }
 }

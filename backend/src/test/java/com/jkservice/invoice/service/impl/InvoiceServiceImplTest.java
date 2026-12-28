@@ -650,4 +650,156 @@ class InvoiceServiceImplTest {
 
     return invoice;
   }
+
+  @Test
+  void issueInvoice_shouldIssueDraftInvoiceSuccessfully() {
+
+    when(businessAccessService.getCurrentUserId()).thenReturn(USER_ID);
+    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.of(business));
+
+    InvoiceEntity invoice = createListInvoice(100L, "DRAFT");
+    invoice.setBusinessNameSnapshot("Test Business");
+
+    when(invoiceRepository.findByIdAndBusinessId(100L, BUSINESS_ID))
+        .thenReturn(Optional.of(invoice));
+
+    InvoiceItemEntity item = mock(InvoiceItemEntity.class);
+
+    when(item.getId()).thenReturn(501L);
+    when(item.getWorkEntryItemId()).thenReturn(101L);
+    when(item.getLineNumber()).thenReturn(1);
+    when(item.getDescription()).thenReturn("Nangarin");
+    when(item.getWorkDate()).thenReturn(INVOICE_DATE);
+    when(item.getLocation()).thenReturn("Pune");
+    when(item.getQuantity()).thenReturn(BigDecimal.TEN);
+    when(item.getAmount()).thenReturn(new BigDecimal("1500.00"));
+
+    when(invoiceItemRepository.findAllByInvoiceIdOrderByLineNumberAsc(100L))
+        .thenReturn(List.of(item));
+
+    when(invoiceRepository.save(any(InvoiceEntity.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    InvoiceResponse response = invoiceService.issueInvoice(BUSINESS_ID, 100L);
+
+    assertNotNull(response);
+    assertEquals(100L, response.id());
+    assertEquals("ISSUED", response.status().name());
+    assertNotNull(invoice.getIssuedAt());
+
+    verify(businessAccessService).requireBusinessWriteAccess(BUSINESS_ID);
+    verify(businessAccessService).getCurrentUserId();
+
+    verify(invoiceRepository).findByIdAndBusinessId(100L, BUSINESS_ID);
+    verify(invoiceItemRepository).findAllByInvoiceIdOrderByLineNumberAsc(100L);
+    verify(invoiceRepository).save(invoice);
+
+    verify(auditLogService)
+        .record(
+            eq(1L),
+            eq(BUSINESS_ID),
+            eq(USER_ID),
+            eq("INVOICE_ISSUED"),
+            eq("INVOICE"),
+            eq("100"),
+            anyMap());
+  }
+
+  @Test
+  void issueInvoice_shouldRejectAlreadyIssuedInvoice() {
+    assertIssueInvoiceRejectedForStatus("ISSUED");
+  }
+
+  @Test
+  void issueInvoice_shouldRejectCancelledInvoice() {
+    assertIssueInvoiceRejectedForStatus("CANCELLED");
+  }
+
+  @Test
+  void issueInvoice_shouldRejectPartiallyPaidInvoice() {
+    assertIssueInvoiceRejectedForStatus("PARTIALLY_PAID");
+  }
+
+  @Test
+  void issueInvoice_shouldRejectPaidInvoice() {
+    assertIssueInvoiceRejectedForStatus("PAID");
+  }
+
+  @Test
+  void issueInvoice_shouldRejectInvoiceWithoutItems() {
+
+    when(businessAccessService.getCurrentUserId()).thenReturn(USER_ID);
+    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.of(business));
+
+    InvoiceEntity invoice = createListInvoice(100L, "DRAFT");
+
+    when(invoiceRepository.findByIdAndBusinessId(100L, BUSINESS_ID))
+        .thenReturn(Optional.of(invoice));
+
+    when(invoiceItemRepository.findAllByInvoiceIdOrderByLineNumberAsc(100L)).thenReturn(List.of());
+
+    assertThrows(IllegalStateException.class, () -> invoiceService.issueInvoice(BUSINESS_ID, 100L));
+
+    assertEquals("DRAFT", invoice.getStatus());
+
+    verify(invoiceRepository, never()).save(any());
+    verifyNoInteractions(auditLogService);
+  }
+
+  @Test
+  void issueInvoice_shouldThrowNotFoundWhenInvoiceDoesNotExist() {
+
+    when(businessAccessService.getCurrentUserId()).thenReturn(USER_ID);
+    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID)).thenReturn(Optional.of(business));
+
+    when(invoiceRepository.findByIdAndBusinessId(100L, BUSINESS_ID)).thenReturn(Optional.empty());
+
+    assertThrows(
+        EntityNotFoundException.class, () -> invoiceService.issueInvoice(BUSINESS_ID, 100L));
+
+    verify(invoiceItemRepository, never()).findAllByInvoiceIdOrderByLineNumberAsc(anyLong());
+
+    verify(invoiceRepository, never()).save(any());
+    verifyNoInteractions(auditLogService);
+  }
+
+  @Test
+  void issueInvoice_shouldCheckWriteAccessBeforeLoadingInvoice() {
+
+    doThrow(new org.springframework.security.access.AccessDeniedException("Access denied"))
+        .when(businessAccessService)
+        .requireBusinessWriteAccess(BUSINESS_ID);
+
+    assertThrows(
+        org.springframework.security.access.AccessDeniedException.class,
+        () -> invoiceService.issueInvoice(BUSINESS_ID, 100L));
+
+    verify(businessAccessService).requireBusinessWriteAccess(BUSINESS_ID);
+    verifyNoInteractions(businessRepository, invoiceRepository, invoiceItemRepository);
+    verifyNoInteractions(auditLogService);
+  }
+
+
+  private void assertIssueInvoiceRejectedForStatus(String status) {
+
+    when(businessAccessService.getCurrentUserId()).thenReturn(USER_ID);
+    when(businessRepository.findByIdAndActiveTrue(BUSINESS_ID))
+            .thenReturn(Optional.of(business));
+
+    InvoiceEntity invoice = createListInvoice(100L, status);
+
+    when(invoiceRepository.findByIdAndBusinessId(100L, BUSINESS_ID))
+            .thenReturn(Optional.of(invoice));
+
+    assertThrows(
+            IllegalStateException.class,
+            () -> invoiceService.issueInvoice(BUSINESS_ID, 100L));
+
+    assertEquals(status, invoice.getStatus());
+
+    verify(invoiceRepository, never()).save(any());
+    verifyNoInteractions(invoiceItemRepository);
+    verifyNoInteractions(auditLogService);
+  }
+
 }

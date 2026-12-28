@@ -21,4 +21,6 @@ public interface InvoiceService {
       Long businessId, Long customerId, String status, Pageable pageable);
 
   InvoiceResponse cancelInvoice(Long businessId, Long invoiceId, String reason);
+
+  InvoiceResponse issueInvoice(Long businessId, Long invoiceId);
 }

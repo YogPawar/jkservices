@@ -1,3 +1,4 @@
+
 package com.jkservice.invoice.entity;
 
 import jakarta.persistence.*;
@@ -7,30 +8,32 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
 @Table(
-    name = "invoices",
-    uniqueConstraints = {
-      @UniqueConstraint(
-          name = "uk_invoice_number",
-          columnNames = {"business_id", "invoice_number"}),
-      @UniqueConstraint(
-          name = "uk_invoice_id_business_customer",
-          columnNames = {"id", "business_id", "customer_id"})
-    },
-    indexes = {
-      @Index(name = "idx_invoices_business_date", columnList = "business_id, invoice_date"),
-      @Index(
-          name = "idx_invoices_customer_business_date",
-          columnList = "customer_id, business_id, invoice_date"),
-      @Index(name = "idx_invoices_business_status", columnList = "business_id, status"),
-      @Index(name = "idx_invoices_due_date", columnList = "business_id, due_date, status"),
-      @Index(name = "idx_invoices_creator", columnList = "created_by")
-    })
+        name = "invoices",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_invoice_number",
+                        columnNames = {"business_id", "invoice_number"}),
+                @UniqueConstraint(
+                        name = "uk_invoice_id_business_customer",
+                        columnNames = {"id", "business_id", "customer_id"})
+        },
+        indexes = {
+                @Index(name = "idx_invoices_business_date", columnList = "business_id, invoice_date"),
+                @Index(
+                        name = "idx_invoices_customer_business_date",
+                        columnList = "customer_id, business_id, invoice_date"),
+                @Index(name = "idx_invoices_business_status", columnList = "business_id, status"),
+                @Index(name = "idx_invoices_due_date", columnList = "business_id, due_date, status"),
+                @Index(name = "idx_invoices_creator", columnList = "created_by")
+        })
 public class InvoiceEntity {
 
   @Id
@@ -59,6 +62,7 @@ public class InvoiceEntity {
   @Column(name = "billing_period_end")
   private LocalDate billingPeriodEnd;
 
+  @JdbcTypeCode(SqlTypes.CHAR)
   @Column(name = "currency_code", nullable = false, length = 3)
   private String currencyCode = "INR";
 

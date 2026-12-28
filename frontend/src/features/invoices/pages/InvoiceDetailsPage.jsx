@@ -24,16 +24,24 @@ import InvoiceDetailsHeader from "../components/InvoiceDetailsHeader";
 import InvoicePreview from "../components/InvoicePreview";
 import useInvoiceDetails from "../hooks/useInvoiceDetails";
 import { INVOICE_STATUS } from "../constants/invoiceConstants";
+
 const InvoiceDetailsPage = () => {
   const navigate = useNavigate();
   const { invoiceId } = useParams();
 
   const { activeBusinessId, activeBusiness } = useAuth();
 
+  // Issue invoice state
+  const [issueDialogOpen, setIssueDialogOpen] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [issueError, setIssueError] = useState("");
+
+  // Cancel invoice state
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancellationReason, setCancellationReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState("");
+
   const [successMessage, setSuccessMessage] = useState("");
 
   const loadInvoice = useCallback(
@@ -70,6 +78,60 @@ const InvoiceDetailsPage = () => {
     fetchInvoice();
   }, [fetchInvoice]);
 
+  // ---------------------------------------------------------------------------
+  // Issue invoice
+  // ---------------------------------------------------------------------------
+
+  const handleOpenIssueDialog = useCallback(() => {
+    setIssueError("");
+    setIssueDialogOpen(true);
+  }, []);
+
+  const handleCloseIssueDialog = useCallback(() => {
+    if (issuing) return;
+
+    setIssueDialogOpen(false);
+    setIssueError("");
+  }, [issuing]);
+
+  const handleIssueInvoice = useCallback(async () => {
+    if (invoice?.status !== INVOICE_STATUS.DRAFT) {
+      setIssueError("Only draft invoices can be issued.");
+      return;
+    }
+
+    if (!activeBusinessId || !invoice?.id) {
+      setIssueError("Business or invoice information is missing.");
+      return;
+    }
+
+    try {
+      setIssuing(true);
+      setIssueError("");
+
+      await invoiceApi.issueInvoice(activeBusinessId, invoice.id);
+
+      setIssueDialogOpen(false);
+      setSuccessMessage("Invoice issued successfully.");
+
+      await fetchInvoice();
+    } catch (err) {
+      setIssueError(
+        err.response?.data?.message ||
+          err.response?.data?.detail ||
+          err.response?.data?.error ||
+          err.message ||
+          "Unable to issue invoice.",
+      );
+    } finally {
+      setIssuing(false);
+    }
+  }, [activeBusinessId, invoice, fetchInvoice]);
+
+  // ---------------------------------------------------------------------------
+  // Cancel invoice
+  // ---------------------------------------------------------------------------
+
   const handleOpenCancelDialog = useCallback(() => {
     setCancellationReason("");
     setCancelError("");
@@ -91,6 +153,7 @@ const InvoiceDetailsPage = () => {
       setCancelError("Only draft or issued invoices can be cancelled.");
       return;
     }
+
     if (!activeBusinessId || !invoice?.id) {
       setCancelError("Business or invoice information is missing.");
       return;
@@ -119,6 +182,7 @@ const InvoiceDetailsPage = () => {
     } catch (err) {
       setCancelError(
         err.response?.data?.message ||
+          err.response?.data?.detail ||
           err.response?.data?.error ||
           err.message ||
           "Unable to cancel invoice.",
@@ -127,6 +191,10 @@ const InvoiceDetailsPage = () => {
       setCancelling(false);
     }
   }, [activeBusinessId, invoice, cancellationReason, fetchInvoice]);
+
+  // ---------------------------------------------------------------------------
+  // Loading and error states
+  // ---------------------------------------------------------------------------
 
   if (loading) {
     return (
@@ -192,8 +260,11 @@ const InvoiceDetailsPage = () => {
         onBack={handleBack}
         onEdit={handleEdit}
         onPrint={handlePrint}
+        onIssue={handleOpenIssueDialog}
         onCancel={handleOpenCancelDialog}
-        loading={cancelling}
+        issuing={issuing}
+        cancelling={cancelling}
+        loading={issuing || cancelling}
       />
 
       <InvoicePreview
@@ -202,6 +273,54 @@ const InvoiceDetailsPage = () => {
           activeBusiness?.businessName || activeBusiness?.name || ""
         }
       />
+
+      {/* Issue Invoice Confirmation */}
+      <Dialog
+        open={issueDialogOpen}
+        onClose={handleCloseIssueDialog}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Issue Invoice</DialogTitle>
+
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>
+            Are you sure you want to issue invoice{" "}
+            <strong>{invoice.invoiceNumber}</strong>?
+          </DialogContentText>
+
+          <Alert severity="info" sx={{ mb: 2 }}>
+            Once issued, this invoice will no longer be editable as a draft. You
+            can still cancel it if it has not been paid.
+          </Alert>
+
+          {issueError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {issueError}
+            </Alert>
+          )}
+        </DialogContent>
+
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={handleCloseIssueDialog} disabled={issuing}>
+            Keep as Draft
+          </Button>
+
+          <Button
+            variant="contained"
+            color="success"
+            onClick={handleIssueInvoice}
+            disabled={issuing}
+            startIcon={
+              issuing ? (
+                <CircularProgress size={16} color="inherit" />
+              ) : undefined
+            }
+          >
+            {issuing ? "Issuing..." : "Confirm Issue"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Cancel Invoice Confirmation */}
       <Dialog
@@ -260,6 +379,7 @@ const InvoiceDetailsPage = () => {
         </DialogActions>
       </Dialog>
 
+      {/* Success notification */}
       <Snackbar
         open={Boolean(successMessage)}
         autoHideDuration={4000}

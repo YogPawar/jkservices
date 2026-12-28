@@ -15,6 +15,7 @@ import com.jkservice.invoice.dto.request.CreateInvoiceRequest;
 import com.jkservice.invoice.dto.response.InvoiceResponse;
 import com.jkservice.invoice.enums.InvoiceDisplayStatus;
 import com.jkservice.invoice.service.InvoiceService;
+import jakarta.persistence.EntityNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,6 +31,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -411,5 +413,89 @@ class InvoiceControllerTest {
         .andExpect(status().isBadRequest());
 
     verifyNoInteractions(invoiceService);
+  }
+
+  @Test
+  void issueInvoice_shouldReturn200_whenDraftInvoiceIsIssued() throws Exception {
+    when(invoiceService.issueInvoice(BUSINESS_ID, INVOICE_ID)).thenReturn(invoiceResponse);
+
+    mockMvc
+        .perform(
+            post(
+                "/api/v1/businesses/{businessId}/invoices/{invoiceId}/issue",
+                BUSINESS_ID,
+                INVOICE_ID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(INVOICE_ID))
+        .andExpect(jsonPath("$.businessId").value(BUSINESS_ID))
+        .andExpect(jsonPath("$.invoiceNumber").value("INV/2026-27/000001"));
+
+    verify(invoiceService).issueInvoice(BUSINESS_ID, INVOICE_ID);
+  }
+
+  @Test
+  void issueInvoice_shouldReturn400_whenBusinessIdIsZero() throws Exception {
+    mockMvc
+        .perform(post("/api/v1/businesses/{businessId}/invoices/{invoiceId}/issue", 0, INVOICE_ID))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(invoiceService);
+  }
+
+  @Test
+  void issueInvoice_shouldReturn400_whenInvoiceIdIsZero() throws Exception {
+    mockMvc
+        .perform(post("/api/v1/businesses/{businessId}/invoices/{invoiceId}/issue", BUSINESS_ID, 0))
+        .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(invoiceService);
+  }
+
+  @Test
+  void issueInvoice_shouldReturn400_whenInvoiceCannotBeIssued() throws Exception {
+    when(invoiceService.issueInvoice(BUSINESS_ID, INVOICE_ID))
+        .thenThrow(new IllegalStateException("Only draft invoices can be issued"));
+
+    mockMvc
+        .perform(
+            post(
+                "/api/v1/businesses/{businessId}/invoices/{invoiceId}/issue",
+                BUSINESS_ID,
+                INVOICE_ID))
+        .andExpect(status().isBadRequest());
+
+    verify(invoiceService).issueInvoice(BUSINESS_ID, INVOICE_ID);
+  }
+
+  @Test
+  void issueInvoice_shouldReturn404_whenInvoiceDoesNotExist() throws Exception {
+    when(invoiceService.issueInvoice(BUSINESS_ID, INVOICE_ID))
+        .thenThrow(new EntityNotFoundException("Invoice not found"));
+
+    mockMvc
+        .perform(
+            post(
+                "/api/v1/businesses/{businessId}/invoices/{invoiceId}/issue",
+                BUSINESS_ID,
+                INVOICE_ID))
+        .andExpect(status().isNotFound());
+
+    verify(invoiceService).issueInvoice(BUSINESS_ID, INVOICE_ID);
+  }
+
+  @Test
+  void issueInvoice_shouldReturn403_whenAccessIsDenied() throws Exception {
+    when(invoiceService.issueInvoice(BUSINESS_ID, INVOICE_ID))
+        .thenThrow(new AccessDeniedException("Access denied"));
+
+    mockMvc
+        .perform(
+            post(
+                "/api/v1/businesses/{businessId}/invoices/{invoiceId}/issue",
+                BUSINESS_ID,
+                INVOICE_ID))
+        .andExpect(status().isForbidden());
+
+    verify(invoiceService).issueInvoice(BUSINESS_ID, INVOICE_ID);
   }
 }

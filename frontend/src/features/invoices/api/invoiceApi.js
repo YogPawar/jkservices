@@ -131,6 +131,22 @@ const invoiceApi = {
 
     return response.data?.data ?? response.data;
   },
+
+  async issueInvoice(businessId, invoiceId) {
+    if (!businessId || Number(businessId) <= 0) {
+      throw new Error("A valid business ID is required.");
+    }
+
+    if (!invoiceId || Number(invoiceId) <= 0) {
+      throw new Error("A valid invoice ID is required.");
+    }
+
+    const response = await apiClient.post(
+      `/businesses/${businessId}/invoices/${invoiceId}/issue`,
+    );
+
+    return response.data?.data ?? response.data;
+  },
 };
 
 export default invoiceApi;

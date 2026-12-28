@@ -918,4 +918,65 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     return toResponse(savedInvoice, invoiceItems, ZERO, savedInvoice.getTotalAmount());
   }
+
+  @Override
+  @Transactional
+  public InvoiceResponse issueInvoice(Long businessId, Long invoiceId) {
+
+    businessAccessService.requireBusinessWriteAccess(businessId);
+
+    Long actorUserId = businessAccessService.getCurrentUserId();
+
+    BusinessEntity business =
+        businessRepository
+            .findByIdAndActiveTrue(businessId)
+            .orElseThrow(() -> new EntityNotFoundException("Active business not found"));
+
+    InvoiceEntity invoice =
+        invoiceRepository
+            .findByIdAndBusinessId(invoiceId, businessId)
+            .orElseThrow(
+                () -> new EntityNotFoundException("Invoice not found with ID: " + invoiceId));
+
+    // Only DRAFT invoices can be issued.
+    if (!InvoiceStatus.DRAFT.name().equals(invoice.getStatus())) {
+      throw new IllegalStateException("Only draft invoices can be issued");
+    }
+
+    // Verify that the invoice contains at least one item.
+    List<InvoiceItemEntity> invoiceItems =
+        invoiceItemRepository.findAllByInvoiceIdOrderByLineNumberAsc(invoiceId);
+
+    if (invoiceItems == null || invoiceItems.isEmpty()) {
+      throw new IllegalStateException("Cannot issue an invoice without invoice items");
+    }
+
+    // Update invoice status and issue timestamp.
+    LocalDateTime issuedAt = LocalDateTime.now();
+
+    invoice.setStatus(InvoiceStatus.ISSUED.name());
+    invoice.setIssuedAt(issuedAt);
+
+    InvoiceEntity savedInvoice = invoiceRepository.save(invoice);
+
+    // Record audit event.
+    Map<String, Object> auditDetails = new HashMap<>();
+    auditDetails.put("invoiceNumber", savedInvoice.getInvoiceNumber());
+    auditDetails.put("previousStatus", InvoiceStatus.DRAFT.name());
+    auditDetails.put("newStatus", InvoiceStatus.ISSUED.name());
+    auditDetails.put("issuedAt", issuedAt);
+    auditDetails.put("itemCount", invoiceItems.size());
+    auditDetails.put("totalAmount", savedInvoice.getTotalAmount());
+
+    auditLogService.record(
+        business.getOrganizationId(),
+        businessId,
+        actorUserId,
+        "INVOICE_ISSUED",
+        "INVOICE",
+        savedInvoice.getId().toString(),
+        auditDetails);
+
+    return toResponse(savedInvoice, invoiceItems, ZERO, savedInvoice.getTotalAmount());
+  }
 }

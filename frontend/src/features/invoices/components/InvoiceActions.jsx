@@ -1,6 +1,6 @@
 import { Box, Button, Stack, Tooltip } from "@mui/material";
 
-import { ArrowBack, Edit, Print, Cancel } from "@mui/icons-material";
+import { ArrowBack, Edit, Print, Cancel, Send } from "@mui/icons-material";
 
 import { INVOICE_STATUS } from "../constants/invoiceConstants";
 
@@ -8,9 +8,12 @@ const InvoiceActions = ({
   invoice,
   onBack,
   onEdit,
+  onIssue,
   onCancel,
   onPrint,
   loading = false,
+  issuing = false,
+  cancelling = false,
 }) => {
   if (!invoice) {
     return null;
@@ -57,18 +60,34 @@ const InvoiceActions = ({
 
       <Stack direction="row" spacing={1} flexWrap="wrap">
         {isDraft && (
-          <Tooltip title="Edit draft invoice">
-            <span>
-              <Button
-                variant="outlined"
-                startIcon={<Edit />}
-                onClick={onEdit}
-                disabled={loading}
-              >
-                Edit
-              </Button>
-            </span>
-          </Tooltip>
+          <>
+            <Tooltip title="Edit draft invoice">
+              <span>
+                <Button
+                  variant="outlined"
+                  startIcon={<Edit />}
+                  onClick={onEdit}
+                  disabled={loading}
+                >
+                  Edit
+                </Button>
+              </span>
+            </Tooltip>
+
+            <Tooltip title="Issue this invoice">
+              <span>
+                <Button
+                  variant="contained"
+                  color="success"
+                  startIcon={<Send />}
+                  onClick={onIssue}
+                  disabled={loading || issuing || cancelling}
+                >
+                  Issue Invoice
+                </Button>
+              </span>
+            </Tooltip>
+          </>
         )}
 
         <Button
@@ -86,7 +105,7 @@ const InvoiceActions = ({
             color="error"
             startIcon={<Cancel />}
             onClick={onCancel}
-            disabled={loading}
+            disabled={loading || issuing || cancelling}
           >
             Cancel Invoice
           </Button>
